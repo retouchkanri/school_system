@@ -4,7 +4,7 @@ import { adminDb } from "@/lib/supabase/admin";
 import { fmtDateTime } from "@/lib/format";
 import { Card, PageHeader, Badge, EmptyState, Table, Td, inputCls, btnSecondary, type BadgeTone } from "@/components/ui";
 import type { Profile, UserRole } from "@/lib/types";
-import { CreateAdminForm, DeleteUserForm } from "./user-forms";
+import { CreateUserForm, DeleteUserForm } from "./user-forms";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: "所有者",
@@ -53,10 +53,13 @@ export default async function AdminUsersPage({
 
   return (
     <div>
-      <PageHeader title="ユーザー管理" description="管理者・職員アカウントの追加、全ユーザーの編集・削除ができます" />
+      <PageHeader
+        title="ユーザー管理"
+        description="在校生・保護者・入学希望者・一口支援者・職員のログインアカウントを追加・編集・削除できます"
+      />
 
-      <Card title="管理者・職員アカウントを追加" className="mb-6">
-        <CreateAdminForm />
+      <Card title="ユーザーを追加" className="mb-6">
+        <CreateUserForm />
       </Card>
 
       <form method="GET" className="mb-4 flex flex-wrap items-end gap-3 border border-gray-200 bg-white p-4 shadow-sm">

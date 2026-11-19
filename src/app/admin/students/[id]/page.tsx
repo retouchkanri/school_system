@@ -15,6 +15,7 @@ import type {
   GradeRecord, CompetencyAssessment, CareerRecord, Reimbursement, CareerOutcomeType, ReimbursementStatus,
 } from "@/lib/types";
 import StudentEditForm, { type AccountOption, type HorseOption } from "./edit-form";
+import DeleteStudentForm from "./delete-form";
 
 const STATE_LABELS: Record<StudentState, string> = {
   enrolled: "在籍",
@@ -217,6 +218,10 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
               studentAccounts={studentAccounts}
               parentAccounts={parentAccounts}
             />
+          </Card>
+
+          <Card title="生徒情報の削除">
+            <DeleteStudentForm studentId={student.id} studentName={student.name} studentNumber={student.student_number} />
           </Card>
         </div>
 

@@ -29,24 +29,78 @@ async function countAdmins(): Promise<number> {
   return count ?? 0;
 }
 
-/** 管理者・職員アカウントの新規追加 */
-export async function createAdminAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+const ROLE_LABELS: Record<UserRole, string> = {
+  admin: "管理者",
+  applicant: "入学希望者",
+  student: "在校生",
+  parent: "保護者",
+  supporter: "一口支援者",
+};
+
+const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * profiles(id) を参照している列 (supabase/schema.sql)。
+ * 外部キーに ON DELETE 指定が無いため、ユーザー削除前に null へ戻して連携を外す。
+ * 記録そのもの (生徒・出欠・報告など) は残り、「作成者/担当者/連携アカウント」が空欄になる。
+ */
+const PROFILE_REFERENCES: [table: string, column: string][] = [
+  ["students", "user_id"],
+  ["students", "parent_user_id"],
+  ["leads", "user_id"],
+  ["leads", "assigned_staff"],
+  ["supporters", "user_id"],
+  ["payments", "confirmed_by"],
+  ["announcements", "created_by"],
+  ["attendance_records", "recorded_by"],
+  ["riding_reports", "reported_by"],
+  ["bulk_messages", "sent_by"],
+  ["grade_records", "recorded_by"],
+  ["competency_assessments", "recorded_by"],
+  ["career_records", "created_by"],
+  ["reimbursements", "created_by"],
+  ["absence_requests", "submitted_by"],
+  ["absence_requests", "handled_by"],
+  ["horse_movements", "created_by"],
+  ["horse_vaccinations", "created_by"],
+  ["horse_farrier_records", "created_by"],
+  ["injury_records", "recorded_by"],
+  ["insurance_claims", "submitted_by"],
+  ["insurance_claims", "handled_by"],
+  ["shared_photos", "created_by"],
+];
+
+/** ユーザーの新規追加 (全ロール対応。パスワード未入力なら仮パスワードを自動発行) */
+export async function createUserAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const fullName = String(formData.get("full_name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
   const lineId = String(formData.get("line_id") ?? "").trim();
+  const role = String(formData.get("role") ?? "") as UserRole;
+  const inputPassword = String(formData.get("password") ?? "");
+  const notify = formData.get("notify") === "on";
   if (!email || !fullName) return { error: "メールアドレスと氏名は必須です" };
+  if (!ROLES.includes(role)) return { error: "ロールを選択してください" };
+  if (inputPassword && inputPassword.length < MIN_PASSWORD_LENGTH) {
+    return { error: `パスワードは${MIN_PASSWORD_LENGTH}文字以上で入力してください` };
+  }
 
-  const { data: existing } = await adminDb().from("profiles").select("id").eq("email", email).maybeSingle();
-  if (existing) return { error: "このメールアドレスは既に登録されています" };
+  // 大文字小文字を区別せず重複チェック (ilike のワイルドカード % _ はエスケープ)
+  const { data: existing } = await adminDb()
+    .from("profiles")
+    .select("id")
+    .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
+    .limit(1);
+  if (existing && existing.length > 0) return { error: "このメールアドレスは既に登録されています" };
 
-  const password = genTempPassword();
+  const password = inputPassword || genTempPassword();
   const db = adminDb();
   const { data: created, error: createError } = await db.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
+    user_metadata: { full_name: fullName },
   });
   if (createError || !created.user) {
     return { error: "アカウント作成に失敗しました(既に同じメールのユーザーが存在する可能性があります)" };
@@ -54,7 +108,7 @@ export async function createAdminAction(_prev: ActionState, formData: FormData):
 
   const { error: profileError } = await db.from("profiles").insert({
     id: created.user.id,
-    role: "admin",
+    role,
     full_name: fullName,
     email,
     phone: phone || null,
@@ -66,16 +120,24 @@ export async function createAdminAction(_prev: ActionState, formData: FormData):
     return { error: "プロフィールの作成に失敗しました" };
   }
 
-  await notifyBoth(
-    email,
-    lineId || null,
-    "【東関東馬事学院】管理者アカウント発行のお知らせ",
-    `${fullName}様\n\n管理者アカウントを発行しました。以下の情報でログインしてください。\n\nログインID: ${email}\n仮パスワード: ${password}\n\nログイン後、パスワードは「アカウント設定」からいつでも変更いただけます。`,
-    "account_issued"
-  );
+  if (notify) {
+    await notifyBoth(
+      email,
+      lineId || null,
+      "【東関東馬事学院】アカウント発行のお知らせ",
+      `${fullName}様\n\n${ROLE_LABELS[role]}アカウントを発行しました。以下の情報でログインしてください。\n\nログインID: ${email}\n${inputPassword ? "パスワード" : "仮パスワード"}: ${password}\n\nログイン後、パスワードは「アカウント設定」からいつでも変更いただけます。`,
+      "account_issued"
+    );
+  }
 
   revalidatePath("/admin/users");
-  return { ok: true, message: "管理者アカウントを追加しました", password };
+  revalidatePath("/admin/students");
+  return {
+    ok: true,
+    message: `${ROLE_LABELS[role]}アカウントを追加しました${notify ? "(本人へ通知済み)" : ""}`,
+    // 管理者が自分で入力したパスワードは画面に再表示しない
+    password: inputPassword ? undefined : password,
+  };
 }
 
 /** 既存ユーザーの氏名・電話・LINE ID・ロールの編集 */
@@ -168,10 +230,20 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
     if (adminCount <= 1) return { error: "最後の管理者は削除できません" };
   }
 
-  const { error } = await adminDb().auth.admin.deleteUser(id);
-  if (error) {
-    return { error: "削除に失敗しました。この生徒・ユーザーに紐づく記録(出欠・騎乗報告など)がある場合は削除できません。" };
+  // 生徒・リード・各種記録からの参照を外してから削除する (外さないと外部キー制約で削除できない)
+  const db = adminDb();
+  for (const [table, column] of PROFILE_REFERENCES) {
+    const { error } = await db.from(table).update({ [column]: null }).eq(column, id);
+    // 未適用のテーブル (古いDB) は無視する
+    if (error && !/does not exist|schema cache/i.test(error.message)) {
+      return { error: `削除に失敗しました(${table} の連携解除に失敗: ${error.message})` };
+    }
   }
+
+  const { error } = await db.auth.admin.deleteUser(id);
+  if (error) return { error: `削除に失敗しました: ${error.message}` };
+
   revalidatePath("/admin/users");
+  revalidatePath("/admin/students");
   return { ok: true, message: "ユーザーを削除しました" };
 }

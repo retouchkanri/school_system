@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { notifyBoth } from "@/lib/notify";
@@ -142,4 +143,29 @@ export async function updateStudent(_prev: ActionState, formData: FormData): Pro
   revalidatePath(`/admin/students/${id}`);
   revalidatePath("/mypage/enrollee");
   return { ok: true };
+}
+
+/**
+ * 生徒情報の削除。
+ * 出欠・食事・騎乗報告・成績などの生徒に紐づく記録は外部キーの ON DELETE CASCADE で一緒に削除される。
+ * 本人・保護者のログインアカウントは残る (削除は「ユーザー管理」から)。
+ */
+export async function deleteStudent(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const id = String(formData.get("id") ?? "");
+  const confirmNumber = String(formData.get("confirm_number") ?? "").trim();
+  if (!id) return { error: "対象の生徒が不明です" };
+
+  const db = adminDb();
+  const { data: target } = await db.from("students").select("student_number").eq("id", id).maybeSingle();
+  if (!target) return { error: "対象の生徒が見つかりません" };
+  if (confirmNumber !== target.student_number) {
+    return { error: "確認のため、学籍番号を正しく入力してください" };
+  }
+
+  const { error } = await db.from("students").delete().eq("id", id);
+  if (error) return { error: `削除に失敗しました: ${error.message}` };
+
+  revalidatePath("/admin/students");
+  redirect("/admin/students");
 }

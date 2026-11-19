@@ -42,20 +42,53 @@ async function ins(table, rows) {
   return data;
 }
 
+/**
+ * デモ用ログインアカウント (ログイン後の遷移先はロールで決まる: src/lib/auth.ts の roleHome)
+ * README の「デモアカウント」表と一致させること。
+ */
+const DEMO_ACCOUNTS = {
+  admin:     { label: "管理者    ", email: "admin@bajigakuin.jp",    password: "admin123456",  fullName: "野口 佳槻",          role: "admin" },     // → /admin
+  staff:     { label: "職員      ", email: "staff@bajigakuin.jp",    password: "staff123456",  fullName: "田中 直子(入試担当)", role: "admin" },     // → /admin
+  applicant: { label: "入学希望者", email: "applicant@example.com",  password: "applicant123", fullName: "佐藤 美咲",          role: "applicant" }, // → /mypage
+  student1:  { label: "在校生    ", email: "student1@example.com",   password: "student123",   fullName: "鈴木 陸",            role: "student" },   // → /student
+  student2:  { label: "在校生2   ", email: "student2@example.com",   password: "student123",   fullName: "高橋 結衣",          role: "student" },   // → /student
+  parent1:   { label: "保護者    ", email: "parent1@example.com",    password: "parent123",    fullName: "鈴木 恵子",          role: "parent" },    // → /parent
+  supporter: { label: "一口支援者", email: "supporter1@example.com", password: "supporter123", fullName: "渡辺 一郎",          role: "supporter" }, // → /supporter
+};
+
+/** Auth ユーザーをメールで検索 (CSV取込で200件を超えるためページング) */
+async function findAuthUserByEmail(email) {
+  const key = email.toLowerCase();
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(`ユーザー一覧の取得に失敗: ${error.message}`);
+    const users = data?.users ?? [];
+    const found = users.find((u) => u.email?.toLowerCase() === key);
+    if (found) return found;
+    if (users.length < 1000) return null;
+  }
+}
+
+/**
+ * ユーザーを作成、既存なら パスワード・メール確認・ロックを指定値にリセットする。
+ * 何度実行しても「email / password でログインでき、profiles.role が role」の状態になる。
+ */
 async function ensureUser(email, password, fullName, role) {
-  const { data: created, error } = await db.auth.admin.createUser({
-    email,
+  const attrs = {
     password,
     email_confirm: true,
     user_metadata: { full_name: fullName },
-  });
-  let userId = created?.user?.id;
-  if (error) {
-    // 既存ユーザーを検索
-    const { data: list } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
-    const found = list?.users?.find((u) => u.email === email);
-    if (!found) throw new Error(`ユーザー作成に失敗 (${email}): ${error.message}`);
-    userId = found.id;
+  };
+  let userId;
+  const existing = await findAuthUserByEmail(email);
+  if (existing) {
+    const { error } = await db.auth.admin.updateUserById(existing.id, { ...attrs, ban_duration: "none" });
+    if (error) throw new Error(`ユーザー更新に失敗 (${email}): ${error.message}`);
+    userId = existing.id;
+  } else {
+    const { data: created, error } = await db.auth.admin.createUser({ email, ...attrs });
+    if (error || !created?.user) throw new Error(`ユーザー作成に失敗 (${email}): ${error?.message}`);
+    userId = created.user.id;
   }
   const { error: pErr } = await db.from("profiles").upsert({
     id: userId,
@@ -82,11 +115,29 @@ async function main() {
   }
   console.log("✓ スキーマ適用済み");
 
-  // 2) 既存データチェック / --force で全削除
+  // 2) デモユーザー (サンプルデータの有無に関わらず毎回 作成/パスワード再設定 する)
+  console.log("… デモユーザーを作成/更新しています");
+  const ids = {};
+  for (const [key, a] of Object.entries(DEMO_ACCOUNTS)) {
+    ids[key] = await ensureUser(a.email, a.password, a.fullName, a.role);
+  }
+  const {
+    admin: adminId,
+    staff: staffId,
+    applicant: applicantId,
+    student1: student1Id,
+    student2: student2Id,
+    parent1: parent1Id,
+    supporter: supporterId,
+  } = ids;
+  console.log("✓ デモユーザー作成/更新完了");
+
+  // 3) 既存データチェック / --force で全削除
   const { count } = await db.from("leads").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) {
     if (!FORCE) {
       console.log("✓ 既にサンプルデータが投入されています (再投入する場合: npm run setup -- --force)");
+      printAccounts();
       process.exit(0);
     }
     console.log("… 既存データを削除しています (--force)");
@@ -102,17 +153,6 @@ async function main() {
       if (error) throw new Error(`${t} の削除に失敗: ${error.message}`);
     }
   }
-
-  // 3) デモユーザー
-  console.log("… デモユーザーを作成しています");
-  const adminId = await ensureUser("admin@bajigakuin.jp", "admin123456", "野口 佳槻", "admin");
-  const staffId = await ensureUser("staff@bajigakuin.jp", "staff123456", "田中 直子(入試担当)", "admin");
-  const applicantId = await ensureUser("applicant@example.com", "applicant123", "佐藤 美咲", "applicant");
-  const student1Id = await ensureUser("student1@example.com", "student123", "鈴木 陸", "student");
-  const student2Id = await ensureUser("student2@example.com", "student123", "高橋 結衣", "student");
-  const parent1Id = await ensureUser("parent1@example.com", "parent123", "鈴木 恵子", "parent");
-  const supporterId = await ensureUser("supporter1@example.com", "supporter123", "渡辺 一郎", "supporter");
-  console.log("✓ デモユーザー作成完了");
 
   // 4) 馬
   console.log("… サンプルデータを投入しています");
@@ -411,16 +451,17 @@ async function main() {
   ]);
 
   console.log("✓ サンプルデータ投入完了\n");
-  console.log("========================================");
   console.log("セットアップ完了! npm run dev で起動できます");
+  printAccounts();
+}
+
+function printAccounts() {
+  console.log("========================================");
+  console.log("ログインアカウント");
   console.log("----------------------------------------");
-  console.log("管理者    : admin@bajigakuin.jp / admin123456");
-  console.log("職員      : staff@bajigakuin.jp / staff123456");
-  console.log("入学希望者: applicant@example.com / applicant123");
-  console.log("在校生    : student1@example.com / student123");
-  console.log("在校生2   : student2@example.com / student123");
-  console.log("保護者    : parent1@example.com / parent123");
-  console.log("一口支援者: supporter1@example.com / supporter123");
+  for (const a of Object.values(DEMO_ACCOUNTS)) {
+    console.log(`${a.label}: ${a.email} / ${a.password}`);
+  }
   console.log("========================================");
 }
 

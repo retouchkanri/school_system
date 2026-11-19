@@ -26,19 +26,26 @@ npm run setup
 
 全データを入れ直す場合: `npm run setup -- --force`
 
+`npm run setup` は既存データがある場合でも、下記「初期アカウント」を毎回 作成/パスワード再設定 します (パスワードを変更してログインできなくなった場合も `npm run setup` で元に戻せます)。
+
 ### 3. 起動
 
 ```bash
 npm run dev
 ```
 
-→ http://localhost:3000
+→ http://localhost:3040
 
 ---
 
 ## 初期アカウント (npm run setup で投入される開発用アカウント)
 
-ログイン画面には表示されません。開発・検証用にこの一覧を参照してください。管理者アカウントは `/admin/users` からいつでも追加・編集・削除できます。
+ログイン画面には表示されません。開発・検証用にこの一覧を参照してください。
+
+管理者は画面から直接データを管理できます:
+
+- **ユーザー管理 `/admin/users`**: 全ロール(在校生・保護者・入学希望者・一口支援者・管理者)のアカウント追加・編集・パスワード再発行・削除。削除時は生徒情報や記録は残り、アカウントとの連携だけが外れます。
+- **生徒管理 `/admin/students`**: 生徒情報の追加・編集・削除(詳細ページ下部)。本人・保護者アカウントの連携もここで行います。削除すると出欠・成績・学費などの関連記録も削除されるため、卒業・退学は「在籍状況」の変更を推奨します。
 
 | ロール | メールアドレス | パスワード | 入口 |
 |---|---|---|---|
@@ -147,6 +154,6 @@ LINEへのプッシュ送信には、相手が学院の公式アカウントを�
 **実課金モード**: `PAYMENT_MODE=stripe` を設定すると、カード決済が [`src/lib/stripe.ts`](src/lib/stripe.ts) 経由で実際のStripe Checkoutに接続されます。決済確定はWebhook (`/api/stripe/webhook`, `STRIPE_WEBHOOK_SECRET` が必要) で受け取り、[`src/lib/data.ts`](src/lib/data.ts) の `markPaymentConfirmed` で確定処理を行います(支払いボタン即時確定・管理画面の手動入金確認ボタンと共通のロジックで、いずれの経路でも本人へ確認通知が送られます)。
 
 - Stripeダッシュボードで Webhook エンドポイント `https://<本番ドメイン>/api/stripe/webhook` を登録し、イベント `checkout.session.completed` を有効にしてください。
-- ローカル検証: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
+- ローカル検証: `stripe listen --forward-to localhost:3040/api/stripe/webhook`
 
 銀行振込の振込先情報は [`src/lib/constants.ts`](src/lib/constants.ts) の `BANK_TRANSFER_INFO` 一箇所で管理しています(現在は実際の振込先を設定済み)。振込先が変わった場合はこの値のみ差し替えれば全画面に反映されます。
