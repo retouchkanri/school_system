@@ -5,6 +5,7 @@ import { fmtDate } from "@/lib/format";
 import { PROGRESS_STEPS, statusIndex, FOLLOW_UP_RULES } from "@/lib/constants";
 import { findFollowUpTargets, getFollowUpSettings } from "@/lib/follow-ups";
 import { Card, PageHeader, LeadStatusBadge, SimpleTable, Td, EmptyState, Badge } from "@/components/ui";
+import { getRecorders, isStudentEntered } from "@/lib/student-input";
 import type { Lead, Application, Payment, OvernightLeaveRequest } from "@/lib/types";
 
 /** スキャンしやすいよう 18 ステップを 4 フェーズに分割 */
@@ -54,6 +55,8 @@ export default async function AdminDashboardPage() {
     { data: overnightData },
     followTargets,
     followSettings,
+    { data: unconfirmedAttendanceData },
+    { data: unconfirmedRidingData },
   ] = await Promise.all([
     db.from("leads").select("*").order("created_at", { ascending: false }),
     db.from("applications").select("*"),
@@ -63,6 +66,9 @@ export default async function AdminDashboardPage() {
     db.from("overnight_leave_requests").select("*"),
     findFollowUpTargets(),
     getFollowUpSettings(),
+    // 生徒が入力し、まだ職員が確認していない出欠・騎乗報告 (確認列が未作成の環境では data=null)
+    db.from("attendance_records").select("id, recorded_by").is("confirmed_at", null),
+    db.from("riding_reports").select("id, reported_by").is("confirmed_at", null),
   ]);
 
   const leads = (leadsData ?? []) as Lead[];
@@ -101,6 +107,15 @@ export default async function AdminDashboardPage() {
   const overnightPending = overnights.filter((o) => o.parent_approval === "pending").length;
   const reviewWaiting = applications.filter((a) => a.status === "submitted" || a.status === "under_review").length;
 
+  const unconfirmedAttendance = (unconfirmedAttendanceData ?? []) as { id: string; recorded_by: string | null }[];
+  const unconfirmedRiding = (unconfirmedRidingData ?? []) as { id: string; reported_by: string | null }[];
+  const recorders = await getRecorders([
+    ...unconfirmedAttendance.map((r) => r.recorded_by),
+    ...unconfirmedRiding.map((r) => r.reported_by),
+  ]);
+  const attendanceWaiting = unconfirmedAttendance.filter((r) => isStudentEntered(r.recorded_by, recorders)).length;
+  const ridingWaiting = unconfirmedRiding.filter((r) => isStudentEntered(r.reported_by, recorders)).length;
+
   const recentLeads = leads.slice(0, 8);
 
   const approvals = [
@@ -121,6 +136,18 @@ export default async function AdminDashboardPage() {
       label: "出願書類の審査待ち",
       count: reviewWaiting,
       tone: reviewWaiting > 0 ? "blue" : "gray",
+    },
+    {
+      href: "/admin/attendance",
+      label: "生徒が入力した出欠の確認待ち",
+      count: attendanceWaiting,
+      tone: attendanceWaiting > 0 ? "amber" : "gray",
+    },
+    {
+      href: "/admin/riding-reports?view=pending",
+      label: "生徒が提出した騎乗報告の確認待ち",
+      count: ridingWaiting,
+      tone: ridingWaiting > 0 ? "amber" : "gray",
     },
   ] as const;
 

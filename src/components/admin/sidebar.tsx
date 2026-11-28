@@ -75,7 +75,10 @@ const NAV: { section: string; icon: React.ReactNode; items: NavItem[] }[] = [
   {
     section: "システム管理",
     icon: adminSectionIcons.system,
-    items: [{ href: "/admin/users", label: "ユーザー管理", icon: adminNavIcons.users }],
+    items: [
+      { href: "/admin/users", label: "ユーザー管理", icon: adminNavIcons.users },
+      { href: "/admin/settings/forms", label: "入力フォーム設定", icon: adminNavIcons.formSettings },
+    ],
   },
 ];
 

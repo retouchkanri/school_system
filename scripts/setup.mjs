@@ -9,6 +9,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+import { ensureTestStudents } from "./link-test-accounts.mjs";
 
 dotenv.config({ path: ".env.local" });
 
@@ -137,6 +138,8 @@ async function main() {
   if ((count ?? 0) > 0) {
     if (!FORCE) {
       console.log("✓ 既にサンプルデータが投入されています (再投入する場合: npm run setup -- --force)");
+      // テスト用の在校生・保護者アカウントが生徒情報と未連携だと各メニューが使えないため、毎回連携を確認する
+      for (const line of await ensureTestStudents(db)) console.log(`  ${line}`);
       printAccounts();
       process.exit(0);
     }

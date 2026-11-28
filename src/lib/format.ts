@@ -38,9 +38,29 @@ export function fmtYen(n: number | null | undefined): string {
   return `¥${n.toLocaleString("ja-JP")}`;
 }
 
-/** YYYY-MM-DD (ローカル日付) */
+const TOKYO_ISO_PARTS = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * YYYY-MM-DD (日本時間の日付)。
+ * サーバー (Vercel) は UTC で動くため、ローカル日付だと朝9時までは「前日」になってしまう。
+ * 生徒が朝に出欠を入力しても正しい日付になるよう、常に日本時間で求める。
+ */
 export function toDateInput(d: Date = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parts = TOKYO_ISO_PARTS.formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** YYYY-MM-DD の文字列に n 日加算した YYYY-MM-DD を返す (タイムゾーンの影響を受けない) */
+export function shiftDate(dateStr: string, n: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
 }
 
 export function daysAgo(n: number): Date {

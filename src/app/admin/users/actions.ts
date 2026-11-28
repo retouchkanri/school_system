@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { notifyBoth } from "@/lib/notify";
 import { uploadAvatarFile } from "@/lib/avatar";
-import type { Profile, UserRole } from "@/lib/types";
+import type { Profile, Student, UserRole } from "@/lib/types";
 
 export interface ActionState {
   ok?: boolean;
@@ -120,6 +120,16 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
     return { error: "プロフィールの作成に失敗しました" };
   }
 
+  // 在校生・保護者は生徒情報と連携しないと各メニューが使えないため、作成と同時に連携できるようにする
+  const linkStudentId = String(formData.get("link_student_id") ?? "").trim();
+  let linkNote = "";
+  if (linkStudentId && (role === "student" || role === "parent")) {
+    const linked = await linkAccountToStudent(created.user.id, role, linkStudentId);
+    linkNote = linked.error ? `。※ 生徒情報との連携はできませんでした: ${linked.error}` : `。${linked.message}`;
+  } else if (role === "student" || role === "parent") {
+    linkNote = "。※ まだ生徒情報と連携していません(ユーザー詳細画面から連携してください)";
+  }
+
   if (notify) {
     await notifyBoth(
       email,
@@ -134,7 +144,7 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
   revalidatePath("/admin/students");
   return {
     ok: true,
-    message: `${ROLE_LABELS[role]}アカウントを追加しました${notify ? "(本人へ通知済み)" : ""}`,
+    message: `${ROLE_LABELS[role]}アカウントを追加しました${notify ? "(本人へ通知済み)" : ""}${linkNote}`,
     // 管理者が自分で入力したパスワードは画面に再表示しない
     password: inputPassword ? undefined : password,
   };
@@ -246,4 +256,107 @@ export async function deleteUserAction(_prev: ActionState, formData: FormData): 
   revalidatePath("/admin/users");
   revalidatePath("/admin/students");
   return { ok: true, message: "ユーザーを削除しました" };
+}
+
+type LinkTarget = Pick<Student, "id" | "name" | "student_number" | "user_id" | "parent_user_id">;
+
+function revalidateLink(userId: string, studentId: string) {
+  revalidatePath("/admin/users");
+  revalidatePath(`/admin/users/${userId}`);
+  revalidatePath("/admin/students");
+  revalidatePath(`/admin/students/${studentId}`);
+}
+
+/**
+ * アカウントを生徒情報に連携する (在校生 = 本人アカウント、保護者 = 保護者アカウント)。
+ * 連携すると、在校生・保護者ポータルの各メニューでその生徒の情報が表示される。
+ */
+async function linkAccountToStudent(
+  userId: string,
+  role: UserRole,
+  studentId: string
+): Promise<{ error?: string; message?: string }> {
+  if (role !== "student" && role !== "parent") {
+    return { error: "在校生・保護者のアカウントのみ生徒情報と連携できます" };
+  }
+  const db = adminDb();
+  const { data: studentData } = await db
+    .from("students")
+    .select("id, name, student_number, user_id, parent_user_id")
+    .eq("id", studentId)
+    .maybeSingle();
+  const student = (studentData as LinkTarget | null) ?? null;
+  if (!student) return { error: "連携する生徒が見つかりません" };
+  const label = `「${student.name}(${student.student_number})」`;
+
+  if (role === "student") {
+    if (student.user_id === userId) return { message: `${label}と連携済みです` };
+    if (student.user_id) {
+      return { error: `${label}には既に別の本人アカウントが連携されています。変更する場合は生徒詳細画面から行ってください` };
+    }
+    const { data: other } = await db.from("students").select("name").eq("user_id", userId).limit(1);
+    if (other && other.length > 0) {
+      return { error: `このアカウントは既に「${(other[0] as { name: string }).name}」と連携しています。先に連携を解除してください` };
+    }
+    const { data: updated, error } = await db
+      .from("students")
+      .update({ user_id: userId })
+      .eq("id", studentId)
+      .is("user_id", null)
+      .select("id");
+    if (error || !updated || updated.length === 0) return { error: "連携に失敗しました" };
+    revalidateLink(userId, studentId);
+    return { message: `${label}と連携しました` };
+  }
+
+  if (student.parent_user_id === userId) return { message: `${label}と連携済みです` };
+  const replaced = !!student.parent_user_id;
+  const { error } = await db.from("students").update({ parent_user_id: userId }).eq("id", studentId);
+  if (error) return { error: "連携に失敗しました" };
+  revalidateLink(userId, studentId);
+  return {
+    message: `${label}の保護者として連携しました${replaced ? "(以前の保護者アカウントとの連携は外れました)" : ""}`,
+  };
+}
+
+async function roleOf(userId: string): Promise<UserRole | null> {
+  const { data } = await adminDb().from("profiles").select("role").eq("id", userId).maybeSingle();
+  return ((data as { role: UserRole } | null) ?? null)?.role ?? null;
+}
+
+/** ユーザー詳細画面から、在校生・保護者アカウントを生徒情報に連携する */
+export async function linkStudentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const userId = String(formData.get("user_id") ?? "");
+  const studentId = String(formData.get("student_id") ?? "");
+  if (!userId || !studentId) return { error: "連携する生徒を選択してください" };
+
+  const role = await roleOf(userId);
+  if (!role) return { error: "対象のユーザーが見つかりません" };
+
+  const res = await linkAccountToStudent(userId, role, studentId);
+  if (res.error) return { error: res.error };
+  return { ok: true, message: res.message };
+}
+
+/** 生徒情報との連携を解除する (生徒情報・記録は残る) */
+export async function unlinkStudentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const userId = String(formData.get("user_id") ?? "");
+  const studentId = String(formData.get("student_id") ?? "");
+  if (!userId || !studentId) return { error: "不正な操作です" };
+
+  const role = await roleOf(userId);
+  if (role !== "student" && role !== "parent") return { error: "在校生・保護者のアカウントではありません" };
+  const column = role === "student" ? "user_id" : "parent_user_id";
+
+  const { error } = await adminDb()
+    .from("students")
+    .update({ [column]: null })
+    .eq("id", studentId)
+    .eq(column, userId);
+  if (error) return { error: "連携の解除に失敗しました" };
+
+  revalidateLink(userId, studentId);
+  return { ok: true, message: "連携を解除しました" };
 }

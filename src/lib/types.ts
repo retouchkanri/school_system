@@ -329,7 +329,13 @@ export interface AttendanceRecord {
   date: string;
   status: AttendanceStatus;
   note: string | null;
+  /** 入力した人 (生徒本人が入力した場合は本人のアカウント) */
   recorded_by: string | null;
+  /** 追加項目の回答 { 項目ID: 値 } (入力フォーム設定で追加した項目) */
+  custom_fields?: Record<string, unknown> | null;
+  /** 職員が確認した日時 (null = 未確認。SQL 未適用の環境では undefined) */
+  confirmed_at?: string | null;
+  confirmed_by?: string | null;
   created_at: string;
 }
 
@@ -362,6 +368,11 @@ export interface RidingReport {
   /** ヒヤリハット・特記事項 */
   incident: string | null;
   reported_by: string | null;
+  /** 追加項目の回答 { 項目ID: 値 } (入力フォーム設定で追加した項目) */
+  custom_fields?: Record<string, unknown> | null;
+  /** 職員が確認した日時 (null = 未確認。SQL 未適用の環境では undefined) */
+  confirmed_at?: string | null;
+  confirmed_by?: string | null;
   created_at: string;
 }
 

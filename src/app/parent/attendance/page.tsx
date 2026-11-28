@@ -14,6 +14,9 @@ import {
   SectionTitle,
   type BadgeTone,
 } from "@/components/ui";
+import { getFormFields } from "@/lib/form-settings";
+import { labelOf } from "@/lib/form-config";
+import CustomValues from "@/components/custom-values";
 import type { AttendanceRecord, AttendanceStatus } from "@/lib/types";
 
 const ATTENDANCE_TONES: Record<AttendanceStatus, BadgeTone> = {
@@ -61,6 +64,12 @@ export default async function ParentAttendancePage() {
     .order("date", { ascending: false });
 
   const records = (data ?? []) as AttendanceRecord[];
+  const fields = await getFormFields("attendance");
+  /** 生徒本人が入力し、学校がまだ確認していない記録 */
+  const awaiting = (r: AttendanceRecord) => {
+    const s = students.find((st) => st.id === r.student_id);
+    return !!s?.user_id && r.recorded_by === s.user_id && !r.confirmed_at;
+  };
 
   return (
     <div>
@@ -91,14 +100,20 @@ export default async function ParentAttendancePage() {
                   <EmptyState message="直近30日の出欠記録はありません" />
                 </Section>
               ) : (
-                <SimpleTable headers={["日付", "状態", "備考"]}>
+                <SimpleTable headers={["日付", "状態", labelOf(fields, "note", "備考")]}>
                   {own.map((r) => (
                     <tr key={r.id} className="hover:bg-gray-50">
                       <Td className="whitespace-nowrap text-gray-700">{fmtDateWithWeekday(r.date)}</Td>
                       <Td>
-                        <Badge tone={ATTENDANCE_TONES[r.status]}>{ATTENDANCE_STATUS_LABELS[r.status]}</Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge tone={ATTENDANCE_TONES[r.status]}>{ATTENDANCE_STATUS_LABELS[r.status]}</Badge>
+                          {awaiting(r) && <Badge tone="gray">本人入力・学校確認待ち</Badge>}
+                        </div>
                       </Td>
-                      <Td className="text-gray-600">{r.note ?? "—"}</Td>
+                      <Td className="text-gray-600">
+                        <p className="whitespace-pre-wrap">{r.note ?? "—"}</p>
+                        <CustomValues fields={fields} values={r.custom_fields} className="mt-1" />
+                      </Td>
                     </tr>
                   ))}
                 </SimpleTable>

@@ -3,8 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
 import { fmtDateTime } from "@/lib/format";
 import { Card, PageHeader, Badge, EmptyState, Table, Td, inputCls, btnSecondary, type BadgeTone } from "@/components/ui";
-import type { Profile, UserRole } from "@/lib/types";
-import { CreateUserForm, DeleteUserForm } from "./user-forms";
+import type { Profile, Student, UserRole } from "@/lib/types";
+import { CreateUserForm, DeleteUserForm, type LinkOption } from "./user-forms";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: "所有者",
@@ -48,8 +48,36 @@ export default async function AdminUsersPage({
     const like = `%${q.replace(/[%_,()]/g, "")}%`;
     query = query.or(`full_name.ilike.${like},email.ilike.${like}`);
   }
-  const { data } = await query;
+  const [{ data }, { data: studentsData }] = await Promise.all([
+    query,
+    db
+      .from("students")
+      .select("id, name, student_number, status, user_id, parent_user_id")
+      .order("student_number", { ascending: true }),
+  ]);
   const users = (data ?? []) as Profile[];
+  const students = (studentsData ?? []) as Pick<
+    Student,
+    "id" | "name" | "student_number" | "status" | "user_id" | "parent_user_id"
+  >[];
+
+  /** アカウントごとの連携中の生徒 (在校生=本人、保護者=お子様) */
+  const linkedStudents = (u: Profile) =>
+    u.role === "student"
+      ? students.filter((s) => s.user_id === u.id)
+      : u.role === "parent"
+        ? students.filter((s) => s.parent_user_id === u.id)
+        : [];
+
+  const linkOptions: LinkOption[] = students
+    .filter((s) => s.status === "enrolled")
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      student_number: s.student_number,
+      hasStudentAccount: !!s.user_id,
+      hasParentAccount: !!s.parent_user_id,
+    }));
 
   return (
     <div>
@@ -59,7 +87,7 @@ export default async function AdminUsersPage({
       />
 
       <Card title="ユーザーを追加" className="mb-6">
-        <CreateUserForm />
+        <CreateUserForm students={linkOptions} />
       </Card>
 
       <form method="GET" className="mb-4 flex flex-wrap items-end gap-3 border border-gray-200 bg-white p-4 shadow-sm">
@@ -95,7 +123,7 @@ export default async function AdminUsersPage({
       {users.length === 0 ? (
         <EmptyState message="条件に一致するユーザーがありません" />
       ) : (
-        <Table headers={["", "氏名", "メール", "電話", "ロール", "登録日", ""]}>
+        <Table headers={["", "氏名", "メール", "電話", "ロール", "生徒連携", "登録日", ""]}>
           {users.map((u) => (
             <tr key={u.id} className="hover:bg-gray-50">
               <Td>
@@ -122,6 +150,25 @@ export default async function AdminUsersPage({
               <Td className="text-gray-600">{u.phone ?? "—"}</Td>
               <Td>
                 <Badge tone={ROLE_TONE[u.role]}>{ROLE_LABELS[u.role]}</Badge>
+              </Td>
+              <Td className="text-xs">
+                {u.role === "student" || u.role === "parent" ? (
+                  linkedStudents(u).length > 0 ? (
+                    <div className="space-y-0.5">
+                      {linkedStudents(u).map((s) => (
+                        <Link key={s.id} href={`/admin/students/${s.id}`} className="block text-brand-700 hover:underline">
+                          {s.name}
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <Link href={`/admin/users/${u.id}`} title="連携しないと各メニューを利用できません">
+                      <Badge tone="red">未連携</Badge>
+                    </Link>
+                  )
+                ) : (
+                  <span className="text-gray-300">—</span>
+                )}
               </Td>
               <Td className="text-gray-500">{fmtDateTime(u.created_at)}</Td>
               <Td>

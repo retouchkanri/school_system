@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Badge, Field, Td, inputCls, btnPrimary, btnSmall } from "@/components/ui";
+import { Badge, Td, btnPrimary, btnSmall } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { RIDEABILITY_LABELS } from "@/lib/constants";
+import type { FormField } from "@/lib/form-config";
+import { ridingColumnFlags, ridingFormValues, ridingTableHeaders } from "@/lib/riding-input";
+import FormFields, { type HorseChoice } from "@/components/form-fields";
+import RidingReportDetails from "@/components/riding-report-details";
 import { updateRidingReport, deleteRidingReport, type RidingActionState } from "./actions";
-import type { HorseOption } from "./riding-form";
-import EvalFields from "./eval-fields";
 
 /** テーブル行に収まる赤系の小ボタン (btnSmall と同じ寸法・危険操作用) */
 const btnSmallDanger =
@@ -24,10 +26,21 @@ export interface ReportRowData {
   rideability: number | null;
   horse_mood: string | null;
   incident: string | null;
+  custom_fields: Record<string, unknown> | null;
+  /** 学校 (職員) が確認済みか。確認済みの報告は編集・削除できない */
+  confirmed: boolean;
 }
 
 /** 騎乗報告の履歴1行 (編集はインライン展開・削除は confirm 付き) */
-export default function ReportRow({ report, horses }: { report: ReportRowData; horses: HorseOption[] }) {
+export default function ReportRow({
+  report,
+  horses,
+  fields,
+}: {
+  report: ReportRowData;
+  horses: HorseChoice[];
+  fields: FormField[];
+}) {
   const [editing, setEditing] = useState(false);
   const [updateState, updateAction, updating] = useActionState<RidingActionState, FormData>(updateRidingReport, {});
   const [deleteState, deleteAction, deleting] = useActionState<RidingActionState, FormData>(deleteRidingReport, {});
@@ -37,78 +50,79 @@ export default function ReportRow({ report, horses }: { report: ReportRowData; h
     if (updateState.ok) setEditing(false);
   }, [updateState.ok]);
 
-  const COL_COUNT = 8;
+  const { lesson: showLesson, fellOff: showFellOff, rideability: showRideability } = ridingColumnFlags(fields);
+  const colCount = ridingTableHeaders(fields, false).length;
 
   return (
     <>
       <tr className={report.fell_off ? "bg-red-50 hover:bg-red-100" : "hover:bg-gray-50"}>
         <Td className="whitespace-nowrap text-gray-700">{fmtDate(report.report_date)}</Td>
         <Td className="whitespace-nowrap font-medium text-gray-800">{report.horse_name ?? "—"}</Td>
-        <Td className="whitespace-nowrap text-gray-600">{report.lesson ?? "—"}</Td>
-        <Td className="whitespace-nowrap">
-          {report.fell_off ? <Badge tone="red">落馬</Badge> : <span className="text-gray-400">—</span>}
+        {showLesson && <Td className="whitespace-nowrap text-gray-600">{report.lesson ?? "—"}</Td>}
+        {showFellOff && (
+          <Td className="whitespace-nowrap">
+            {report.fell_off ? <Badge tone="red">落馬</Badge> : <span className="text-gray-400">—</span>}
+          </Td>
+        )}
+        {showRideability && (
+          <Td className="whitespace-nowrap text-gray-700">
+            {report.rideability != null ? (
+              <>
+                {report.rideability}
+                <span className="ml-1 text-xs text-gray-500">{RIDEABILITY_LABELS[report.rideability] ?? ""}</span>
+              </>
+            ) : (
+              <span className="text-gray-400">—</span>
+            )}
+          </Td>
+        )}
+        <Td className="min-w-[16rem] max-w-[28rem]">
+          <RidingReportDetails fields={fields} report={report} />
         </Td>
-        <Td className="whitespace-nowrap text-gray-700">
-          {report.rideability != null ? (
-            <>
-              {report.rideability}
-              <span className="ml-1 text-xs text-gray-500">{RIDEABILITY_LABELS[report.rideability] ?? ""}</span>
-            </>
+        <Td className="whitespace-nowrap">
+          {report.confirmed ? <Badge tone="green">確認済み</Badge> : <Badge tone="amber">確認待ち</Badge>}
+        </Td>
+        <Td className="whitespace-nowrap">
+          {report.confirmed ? (
+            <span className="text-xs text-gray-400">変更不可</span>
           ) : (
-            <span className="text-gray-400">—</span>
-          )}
-        </Td>
-        <Td className="max-w-[18rem]">
-          <p className="whitespace-pre-wrap text-gray-700">{report.content}</p>
-          {report.incident?.trim() && (
-            <p className="mt-1 whitespace-pre-wrap bg-amber-50 px-2 py-1 text-xs text-amber-800">{report.incident}</p>
-          )}
-        </Td>
-        <Td className="max-w-[14rem]">
-          <p className="whitespace-pre-wrap text-gray-600">{report.horse_condition ?? "—"}</p>
-          {report.horse_mood && (
-            <span className="mt-1 inline-block">
-              <Badge tone="gray">{report.horse_mood}</Badge>
-            </span>
-          )}
-        </Td>
-        <Td className="whitespace-nowrap">
-          <div className="flex items-center gap-2">
-            <button type="button" className={btnSmall} onClick={() => setEditing((v) => !v)}>
-              {editing ? "閉じる" : "編集"}
-            </button>
-            <form
-              action={deleteAction}
-              onSubmit={(e) => {
-                if (
-                  !window.confirm(
-                    `${fmtDate(report.report_date)} の騎乗報告(${report.horse_name ?? "馬"})を削除します。この操作は取り消せません。よろしいですか?`
-                  )
-                ) {
-                  e.preventDefault();
-                }
-              }}
-            >
-              <input type="hidden" name="id" value={report.id} />
-              <button type="submit" disabled={deleting} className={btnSmallDanger}>
-                {deleting ? "削除中…" : "削除"}
+            <div className="flex items-center gap-2">
+              <button type="button" className={btnSmall} onClick={() => setEditing((v) => !v)}>
+                {editing ? "閉じる" : "編集"}
               </button>
-            </form>
-          </div>
+              <form
+                action={deleteAction}
+                onSubmit={(e) => {
+                  if (
+                    !window.confirm(
+                      `${fmtDate(report.report_date)} の騎乗報告(${report.horse_name ?? "馬"})を削除します。この操作は取り消せません。よろしいですか?`
+                    )
+                  ) {
+                    e.preventDefault();
+                  }
+                }}
+              >
+                <input type="hidden" name="id" value={report.id} />
+                <button type="submit" disabled={deleting} className={btnSmallDanger}>
+                  {deleting ? "削除中…" : "削除"}
+                </button>
+              </form>
+            </div>
+          )}
         </Td>
       </tr>
 
       {deleteState.error && (
         <tr>
-          <td colSpan={COL_COUNT} className="border-t border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-600">
+          <td colSpan={colCount} className="border-t border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-600">
             {deleteState.error}
           </td>
         </tr>
       )}
 
-      {editing && (
+      {editing && !report.confirmed && (
         <tr>
-          <td colSpan={COL_COUNT} className="border-t border-gray-200 bg-gray-50 px-4 py-4">
+          <td colSpan={colCount} className="border-t border-gray-200 bg-gray-50 px-4 py-4">
             <form action={updateAction} className="space-y-4">
               <input type="hidden" name="id" value={report.id} />
 
@@ -116,56 +130,11 @@ export default function ReportRow({ report, horses }: { report: ReportRowData; h
                 <p className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{updateState.error}</p>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="馬" required>
-                  <select name="horse_id" required defaultValue={report.horse_id} className={inputCls}>
-                    {horses.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.is_retouch ? `${h.name} (リタッチ)` : h.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="日付" required>
-                  <input
-                    type="date"
-                    name="report_date"
-                    required
-                    defaultValue={report.report_date}
-                    className={inputCls}
-                  />
-                </Field>
-              </div>
-
-              <Field label="時限・授業名">
-                <input name="lesson" defaultValue={report.lesson ?? ""} className={inputCls} />
-              </Field>
-
-              <Field label="騎乗内容" required>
-                <textarea name="content" required rows={4} defaultValue={report.content} className={inputCls} />
-              </Field>
-
-              <Field label="馬の状態">
-                <textarea
-                  name="horse_condition"
-                  rows={2}
-                  defaultValue={report.horse_condition ?? ""}
-                  className={inputCls}
-                />
-              </Field>
-
-              <EvalFields
-                defaults={{
-                  fell_off: report.fell_off,
-                  rideability: report.rideability,
-                  horse_mood: report.horse_mood,
-                  incident: report.incident,
-                }}
-              />
+              <FormFields fields={fields} horses={horses} values={ridingFormValues(report)} />
 
               <p className="text-xs text-gray-500">
-                ※ 編集・削除の内容はリタッチ馬の月次AI要約には自動反映されません。反映が必要な場合は、学校職員が「リタッチ馬
-                月次報告」ページで要約を再生成する必要があるため、担当職員へお知らせください。
+                ※ 学校が確認した後は変更できなくなります。
+                編集・削除した内容はリタッチ馬の月次AI要約には自動反映されないため、必要な場合は担当職員へお知らせください。
               </p>
 
               <div className="flex items-center gap-3">

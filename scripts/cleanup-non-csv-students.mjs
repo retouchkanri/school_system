@@ -233,6 +233,11 @@ function classifyStudent(s, csv, profileById) {
   const profile = s.user_id ? profileById.get(s.user_id) : null;
   const profileEmail = profile?.email?.toLowerCase() || null;
 
+  // テスト用アカウントに連携するテスト用生徒 (scripts/link-test-accounts.mjs) は削除しない
+  if (String(s.student_number ?? "").startsWith("TEST-")) {
+    return { keep: true, reason: "test-account" };
+  }
+
   if (dormEmail && csv.emails.has(dormEmail)) {
     return { keep: true, reason: `email(dorm):${dormEmail}` };
   }

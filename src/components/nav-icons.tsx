@@ -39,6 +39,7 @@ import {
   Package,
   FileText,
   type LucideIcon,
+  SlidersHorizontal,
 } from "lucide-react";
 
 const S = "h-4 w-4 shrink-0";
@@ -113,6 +114,7 @@ export const adminNavIcons = {
   messages: ic(Mail, "text-sky-500"),
   notifications: ic(ScrollText, "text-gray-500"),
   users: ic(Settings, "text-slate-600"),
+  formSettings: ic(SlidersHorizontal, "text-slate-600"),
 };
 
 /** 管理画面セクション見出し用 */

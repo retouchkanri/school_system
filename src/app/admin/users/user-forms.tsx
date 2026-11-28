@@ -6,9 +6,17 @@ import { showErrorToast, showSuccessToast } from "@/lib/toast";
 import { createUserAction, deleteUserAction, type ActionState } from "./actions";
 import type { UserRole } from "@/lib/types";
 
+export interface LinkOption {
+  id: string;
+  name: string;
+  student_number: string;
+  hasStudentAccount: boolean;
+  hasParentAccount: boolean;
+}
+
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
-  { value: "student", label: "在校生", hint: "ログイン後 /student。作成後に「生徒管理」で生徒情報と連携してください" },
-  { value: "parent", label: "保護者", hint: "ログイン後 /parent。作成後に「生徒管理」で保護者として連携してください" },
+  { value: "student", label: "在校生", hint: "ログイン後 /student。下の「連携する生徒」で本人の生徒情報を選んでください" },
+  { value: "parent", label: "保護者", hint: "ログイン後 /parent。下の「連携する生徒」でお子様の生徒情報を選んでください" },
   { value: "applicant", label: "入学希望者", hint: "ログイン後 /mypage" },
   { value: "supporter", label: "一口支援者", hint: "ログイン後 /supporter" },
   { value: "admin", label: "管理者・職員", hint: "ログイン後 /admin。すべての管理機能を利用できます" },
@@ -32,9 +40,10 @@ function Feedback({ state }: { state: ActionState }) {
   return null;
 }
 
-export function CreateUserForm() {
+export function CreateUserForm({ students }: { students: LinkOption[] }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(createUserAction, {});
   const [role, setRole] = useState<UserRole>("student");
+  const needsLink = role === "student" || role === "parent";
 
   useEffect(() => {
     if (state.ok) setRole("student");
@@ -82,6 +91,25 @@ export function CreateUserForm() {
         <Field label="LINE ID">
           <input name="line_id" className={inputCls} />
         </Field>
+        {needsLink && (
+          <Field label={role === "student" ? "連携する生徒(本人)" : "連携する生徒(お子様)"} className="sm:col-span-2">
+            <select name="link_student_id" defaultValue="" className={inputCls} key={role}>
+              <option value="">あとで連携する</option>
+              {students.map((s) => {
+                const taken = role === "student" ? s.hasStudentAccount : s.hasParentAccount;
+                return (
+                  <option key={s.id} value={s.id} disabled={role === "student" && taken}>
+                    {s.name}({s.student_number})
+                    {taken ? (role === "student" ? " ※本人アカウント連携済み" : " ※保護者連携済み(置き換え)") : ""}
+                  </option>
+                );
+              })}
+            </select>
+            <p className="mt-1 text-xs text-gray-400">
+              生徒情報と連携しないと、ログインしても各メニューを利用できません(あとからユーザー詳細画面でも連携できます)
+            </p>
+          </Field>
+        )}
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" name="notify" defaultChecked className="accent-brand-600" />

@@ -3,100 +3,106 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { adminDb } from "@/lib/supabase/admin";
+import { getFormFields } from "@/lib/form-settings";
+import { asCustomValues, parseSubmission } from "@/lib/form-config";
+import { ridingColumns } from "@/lib/riding-input";
+import { MIGRATION_REQUIRED_MESSAGE, isMissingColumnError, writeWithOptionalColumns } from "@/lib/db-compat";
+import { NEW_RECORD_COLUMNS, confirmedBy } from "@/lib/student-input";
 
 export interface ActionState {
   ok?: boolean;
   error?: string;
-}
-
-/** 騎乗報告の評価項目 (落馬・乗りやすさ・馬の様子・ヒヤリハット) */
-function readEvalInput(formData: FormData) {
-  const raw = String(formData.get("rideability") ?? "").trim();
-  const n = Number(raw);
-  return {
-    fell_off: formData.get("fell_off") === "on",
-    rideability: raw && Number.isInteger(n) && n >= 1 && n <= 5 ? n : null,
-    horse_mood: String(formData.get("horse_mood") ?? "").trim() || null,
-    incident: String(formData.get("incident") ?? "").trim() || null,
-  };
+  /** 確認済みにした件数 */
+  count?: number;
 }
 
 /** 馬の評価集計ページも作り直す */
-function revalidateRelated(horseId?: string) {
+function revalidateRelated(horseId?: string | null) {
   revalidatePath("/admin/riding-reports");
   revalidatePath("/student/riding");
   revalidatePath("/admin/horses");
+  revalidatePath("/admin");
   if (horseId) revalidatePath(`/admin/horses/${horseId}`);
 }
 
+async function studentAndHorseExist(studentId: string, horseId: string): Promise<string | null> {
+  const db = adminDb();
+  const [{ data: s }, { data: h }] = await Promise.all([
+    db.from("students").select("id").eq("id", studentId).maybeSingle(),
+    db.from("horses").select("id").eq("id", horseId).maybeSingle(),
+  ]);
+  if (!s) return "選択された生徒が見つかりません";
+  if (!h) return "選択された馬が見つかりません";
+  return null;
+}
+
+/** 職員が代理で登録する (職員の登録は確認済みとして扱う) */
 export async function createRidingReport(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const profile = await requireRole("admin");
 
   const student_id = String(formData.get("student_id") ?? "");
-  const horse_id = String(formData.get("horse_id") ?? "");
-  const report_date = String(formData.get("report_date") ?? "");
-  const lesson = String(formData.get("lesson") ?? "").trim();
-  const content = String(formData.get("content") ?? "").trim();
-  const horse_condition = String(formData.get("horse_condition") ?? "").trim();
-  const evaluation = readEvalInput(formData);
+  if (!student_id) return { error: "生徒を選択してください" };
 
-  if (!student_id || !horse_id) return { error: "生徒と馬を選択してください" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(report_date)) return { error: "日付を入力してください" };
-  if (!content) return { error: "騎乗内容を入力してください" };
+  const fields = await getFormFields("riding_report");
+  const parsed = parseSubmission(fields, formData, { enforceRequired: true });
+  if (!parsed.ok) return { error: parsed.error };
+  const cols = ridingColumns(parsed.builtin, "insert");
+  const horse_id = String(cols.horse_id ?? "");
+  if (!horse_id || !cols.report_date) return { error: "馬と日付を入力してください" };
 
-  const { error } = await adminDb().from("riding_reports").insert({
-    student_id,
-    horse_id,
-    report_date,
-    lesson: lesson || null,
-    content,
-    horse_condition: horse_condition || null,
-    ...evaluation,
-    reported_by: profile.id,
-  });
+  const missing = await studentAndHorseExist(student_id, horse_id);
+  if (missing) return { error: missing };
 
+  const db = adminDb();
+  const { error } = await writeWithOptionalColumns(
+    { ...cols, student_id, reported_by: profile.id, custom_fields: parsed.custom, ...confirmedBy(profile.id) },
+    NEW_RECORD_COLUMNS,
+    (p) => db.from("riding_reports").insert(p)
+  );
   if (error) return { error: "登録に失敗しました" };
 
   revalidateRelated(horse_id);
   return { ok: true };
 }
 
-/** 騎乗報告を修正する (職員は全ての報告を編集できる) */
+/** 騎乗報告を修正する (職員は全ての報告を編集できる。職員が修正した報告は確認済みになる) */
 export async function updateRidingReport(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole("admin");
+  const profile = await requireRole("admin");
 
   const id = String(formData.get("id") ?? "");
   const student_id = String(formData.get("student_id") ?? "");
-  const horse_id = String(formData.get("horse_id") ?? "");
-  const report_date = String(formData.get("report_date") ?? "");
-  const lesson = String(formData.get("lesson") ?? "").trim();
-  const content = String(formData.get("content") ?? "").trim();
-  const horse_condition = String(formData.get("horse_condition") ?? "").trim();
-  const evaluation = readEvalInput(formData);
-
   if (!id) return { error: "対象の報告が不明です" };
-  if (!student_id || !horse_id) return { error: "生徒と馬を選択してください" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(report_date)) return { error: "日付を入力してください" };
-  if (!content) return { error: "騎乗内容を入力してください" };
+  if (!student_id) return { error: "生徒を選択してください" };
 
   const db = adminDb();
-  const { data: existingData } = await db.from("riding_reports").select("id, horse_id").eq("id", id).maybeSingle();
-  const existing = (existingData as { id: string; horse_id: string } | null) ?? null;
+  const { data: existingData } = await db.from("riding_reports").select("*").eq("id", id).maybeSingle();
+  const existing = (existingData as (Record<string, unknown> & { id: string; horse_id: string; confirmed_at?: string | null }) | null) ?? null;
   if (!existing) return { error: "対象の騎乗報告が見つかりません" };
 
-  const { error } = await db
-    .from("riding_reports")
-    .update({
-      student_id,
-      horse_id,
-      report_date,
-      lesson: lesson || null,
-      content,
-      horse_condition: horse_condition || null,
-      ...evaluation,
-    })
-    .eq("id", id);
+  const fields = await getFormFields("riding_report");
+  const parsed = parseSubmission(fields, formData, {
+    enforceRequired: true,
+    existingBuiltin: existing,
+    existingCustom: asCustomValues(existing.custom_fields),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+  const cols = ridingColumns(parsed.builtin, "update");
+  const horse_id = String(cols.horse_id ?? existing.horse_id);
 
+  const missing = await studentAndHorseExist(student_id, horse_id);
+  if (missing) return { error: missing };
+
+  const { error } = await writeWithOptionalColumns(
+    {
+      ...cols,
+      student_id,
+      custom_fields: parsed.custom,
+      // 確認済みの報告を直した場合は最初の確認日時を残す
+      ...(existing.confirmed_at ? {} : confirmedBy(profile.id)),
+    },
+    NEW_RECORD_COLUMNS,
+    (p) => db.from("riding_reports").update(p).eq("id", id)
+  );
   if (error) return { error: "更新に失敗しました" };
 
   revalidateRelated(horse_id);
@@ -121,4 +127,26 @@ export async function deleteRidingReport(_prev: ActionState, formData: FormData)
 
   revalidateRelated(existing?.horse_id);
   return { ok: true };
+}
+
+/** 生徒が提出した騎乗報告を確認済みにする (ids は1件でも複数でもよい) */
+export async function confirmRidingReports(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const profile = await requireRole("admin");
+  const ids = formData
+    .getAll("ids")
+    .map((v) => String(v))
+    .filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+  if (ids.length === 0) return { error: "確認する報告がありません" };
+
+  const { data, error } = await adminDb()
+    .from("riding_reports")
+    .update(confirmedBy(profile.id))
+    .in("id", ids)
+    .is("confirmed_at", null)
+    .select("id");
+  if (isMissingColumnError(error)) return { error: MIGRATION_REQUIRED_MESSAGE };
+  if (error) return { error: "確認の登録に失敗しました" };
+
+  revalidateRelated();
+  return { ok: true, count: (data ?? []).length };
 }

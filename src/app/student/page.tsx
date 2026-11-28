@@ -12,6 +12,7 @@ import {
   Badge,
   InfoRow,
   SectionTitle,
+  btnPrimary,
   type BadgeTone,
 } from "@/components/ui";
 import type {
@@ -110,17 +111,25 @@ export default async function StudentHomePage() {
               <Badge tone={ATTENDANCE_TONES[todayAttendance.status]}>
                 {ATTENDANCE_STATUS_LABELS[todayAttendance.status]}
               </Badge>
+              {todayAttendance.recorded_by === profile.id && !todayAttendance.confirmed_at && (
+                <Badge tone="gray">学校の確認待ち</Badge>
+              )}
               {todayAttendance.note && <span className="text-sm text-gray-600">{todayAttendance.note}</span>}
             </div>
           ) : (
-            <p className="py-2 text-sm text-gray-400">本日の出欠はまだ記録されていません。</p>
+            <div className="flex flex-wrap items-center gap-3 py-2">
+              <p className="text-sm text-gray-500">本日の出欠はまだ入力されていません。</p>
+              <Link href="/student/attendance" className={btnPrimary}>
+                今日の出欠を入力する
+              </Link>
+            </div>
           )}
           <p className="mt-4 text-xs text-gray-400">
-            出欠の詳細は{" "}
+            出欠の入力・履歴は{" "}
             <Link href="/student/attendance" className="font-medium text-brand-600 hover:underline">
-              出欠履歴
+              出欠
             </Link>{" "}
-            から確認できます。
+            ページから確認できます。
           </p>
         </Section>
       </div>

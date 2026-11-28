@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { Badge, Field, Td, inputCls, btnPrimary, btnSmall } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { RIDEABILITY_LABELS } from "@/lib/constants";
-import { updateRidingReport, deleteRidingReport, type ActionState } from "./actions";
+import type { FormField } from "@/lib/form-config";
+import { ridingColumnFlags, ridingFormValues, ridingTableHeaders } from "@/lib/riding-input";
+import FormFields from "@/components/form-fields";
+import RidingReportDetails from "@/components/riding-report-details";
+import ConfirmButton from "@/components/admin/confirm-button";
+import { updateRidingReport, deleteRidingReport, confirmRidingReports, type ActionState } from "./actions";
 import type { StudentOption, HorseOption } from "./report-form";
-import EvalFields from "./eval-fields";
 
 /** テーブル行に収まる赤系の小ボタン (btnSmall と同じ寸法・危険操作用) */
 const btnSmallDanger =
@@ -28,17 +32,26 @@ export interface ReportRowData {
   rideability: number | null;
   horse_mood: string | null;
   incident: string | null;
+  custom_fields: Record<string, unknown> | null;
+  /** 生徒本人が提出した報告か */
+  by_student: boolean;
+  /** 職員が代理登録した場合の登録者名 */
+  reporter_name: string | null;
+  confirmed_at: string | null;
+  confirmer_name: string | null;
 }
 
-/** 騎乗報告一覧の1行 (編集はインライン展開・削除は confirm 付き) */
+/** 騎乗報告一覧の1行 (確認・編集はインライン・削除は confirm 付き) */
 export default function ReportRow({
   report,
   students,
   horses,
+  fields,
 }: {
   report: ReportRowData;
   students: StudentOption[];
   horses: HorseOption[];
+  fields: FormField[];
 }) {
   const [editing, setEditing] = useState(false);
   const [updateState, updateAction, updating] = useActionState<ActionState, FormData>(updateRidingReport, {});
@@ -49,7 +62,9 @@ export default function ReportRow({
     if (updateState.ok) setEditing(false);
   }, [updateState.ok]);
 
-  const COL_COUNT = 9;
+  const cols = ridingColumnFlags(fields);
+  const colCount = ridingTableHeaders(fields, true).length;
+  const awaiting = report.by_student && !report.confirmed_at;
 
   // 退学等で在籍生徒の選択肢に含まれない場合でも、現在の生徒を選択肢に残す
   const studentChoices = students.some((s) => s.id === report.student_id)
@@ -59,9 +74,11 @@ export default function ReportRow({
         ...students,
       ];
 
+  const rowTone = report.fell_off ? "bg-red-50 hover:bg-red-100" : awaiting ? "bg-amber-50/40 hover:bg-amber-50" : "hover:bg-gray-50";
+
   return (
     <>
-      <tr className={report.fell_off ? "bg-red-50 hover:bg-red-100" : "hover:bg-gray-50"}>
+      <tr className={rowTone}>
         <Td className="whitespace-nowrap text-gray-600">{fmtDate(report.report_date)}</Td>
         <Td className="whitespace-nowrap">
           {report.student_name ? (
@@ -74,6 +91,9 @@ export default function ReportRow({
           ) : (
             "—"
           )}
+          <p className="mt-0.5 text-[11px] text-gray-400">
+            {report.by_student ? "生徒が提出" : `職員が登録${report.reporter_name ? `(${report.reporter_name})` : ""}`}
+          </p>
         </Td>
         <Td className="whitespace-nowrap">
           {report.horse_name ? (
@@ -91,42 +111,43 @@ export default function ReportRow({
             "—"
           )}
         </Td>
-        <Td className="whitespace-nowrap text-gray-600">{report.lesson ?? "—"}</Td>
+        {cols.lesson && <Td className="whitespace-nowrap text-gray-600">{report.lesson ?? "—"}</Td>}
+        {cols.fellOff && (
+          <Td className="whitespace-nowrap">
+            {report.fell_off ? <Badge tone="red">落馬</Badge> : <span className="text-gray-400">—</span>}
+          </Td>
+        )}
+        {cols.rideability && (
+          <Td className="whitespace-nowrap text-gray-700">
+            {report.rideability != null ? (
+              <>
+                {report.rideability}
+                <span className="ml-1 text-xs text-gray-500">{RIDEABILITY_LABELS[report.rideability] ?? ""}</span>
+              </>
+            ) : (
+              <span className="text-gray-400">—</span>
+            )}
+          </Td>
+        )}
+        <Td className="min-w-[16rem] max-w-[30rem]">
+          <RidingReportDetails fields={fields} report={report} includeHidden clamp />
+        </Td>
         <Td className="whitespace-nowrap">
-          {report.fell_off ? <Badge tone="red">落馬</Badge> : <span className="text-gray-400">—</span>}
-        </Td>
-        <Td className="whitespace-nowrap text-gray-700">
-          {report.rideability != null ? (
-            <>
-              {report.rideability}
-              <span className="ml-1 text-xs text-gray-500">{RIDEABILITY_LABELS[report.rideability] ?? ""}</span>
-            </>
+          {awaiting ? (
+            <div className="flex flex-col items-start gap-1.5">
+              <Badge tone="amber">確認待ち</Badge>
+              <ConfirmButton action={confirmRidingReports} ids={[report.id]} label="確認済みにする" />
+            </div>
+          ) : report.confirmed_at ? (
+            <div>
+              <Badge tone="green">確認済み</Badge>
+              <p className="mt-0.5 text-[11px] text-gray-400">
+                {fmtDateTime(report.confirmed_at)}
+                {report.confirmer_name ? ` ${report.confirmer_name}` : ""}
+              </p>
+            </div>
           ) : (
-            <span className="text-gray-400">—</span>
-          )}
-        </Td>
-        <Td className="max-w-72">
-          <p className="line-clamp-2 whitespace-pre-wrap text-gray-800" title={report.content}>
-            {report.content}
-          </p>
-          {report.incident?.trim() && (
-            <p className="mt-1 whitespace-pre-wrap bg-amber-50 px-2 py-1 text-xs text-amber-800" title={report.incident}>
-             {report.incident}
-            </p>
-          )}
-        </Td>
-        <Td className="max-w-56">
-          {report.horse_condition ? (
-            <p className="line-clamp-2 whitespace-pre-wrap text-gray-600" title={report.horse_condition}>
-              {report.horse_condition}
-            </p>
-          ) : (
-            <span className="text-gray-400">—</span>
-          )}
-          {report.horse_mood && (
-            <span className="mt-1 inline-block">
-              <Badge tone="gray">{report.horse_mood}</Badge>
-            </span>
+            <span className="text-xs text-gray-400">—</span>
           )}
         </Td>
         <Td className="whitespace-nowrap">
@@ -157,7 +178,7 @@ export default function ReportRow({
 
       {deleteState.error && (
         <tr>
-          <td colSpan={COL_COUNT} className="border-t border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-600">
+          <td colSpan={colCount} className="border-t border-gray-100 bg-red-50 px-4 py-2 text-sm text-red-600">
             {deleteState.error}
           </td>
         </tr>
@@ -165,7 +186,7 @@ export default function ReportRow({
 
       {editing && (
         <tr>
-          <td colSpan={COL_COUNT} className="border-t border-gray-200 bg-gray-50 px-4 py-4">
+          <td colSpan={colCount} className="border-t border-gray-200 bg-gray-50 px-4 py-4">
             <form action={updateAction} className="space-y-4">
               <input type="hidden" name="id" value={report.id} />
 
@@ -173,7 +194,7 @@ export default function ReportRow({
                 <p className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{updateState.error}</p>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="生徒" required>
                   <select name="student_id" required defaultValue={report.student_id} className={inputCls}>
                     {studentChoices.map((s) => (
@@ -183,55 +204,12 @@ export default function ReportRow({
                     ))}
                   </select>
                 </Field>
-                <Field label="馬" required>
-                  <select name="horse_id" required defaultValue={report.horse_id} className={inputCls}>
-                    {horses.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name}
-                        {h.is_retouch ? " (リタッチ)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="日付" required>
-                  <input
-                    type="date"
-                    name="report_date"
-                    required
-                    defaultValue={report.report_date}
-                    className={inputCls}
-                  />
-                </Field>
-                <Field label="時限・授業名">
-                  <input name="lesson" defaultValue={report.lesson ?? ""} className={inputCls} />
-                </Field>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Field label="騎乗内容" required>
-                  <textarea name="content" required rows={3} defaultValue={report.content} className={inputCls} />
-                </Field>
-                <Field label="馬の状態">
-                  <textarea
-                    name="horse_condition"
-                    rows={3}
-                    defaultValue={report.horse_condition ?? ""}
-                    className={inputCls}
-                  />
-                </Field>
-              </div>
-
-              <EvalFields
-                defaults={{
-                  fell_off: report.fell_off,
-                  rideability: report.rideability,
-                  horse_mood: report.horse_mood,
-                  incident: report.incident,
-                }}
-              />
+              <FormFields fields={fields} horses={horses} values={ridingFormValues(report)} />
 
               <p className="text-xs text-gray-500">
-                ※ 月次AI要約に反映するには、
+                ※ 保存すると、この報告は「確認済み」になります。月次AI要約に反映するには、
                 <Link href="/admin/retouch" className="mx-1 font-semibold text-brand-600 hover:underline">
                   リタッチ馬 月次報告
                 </Link>
