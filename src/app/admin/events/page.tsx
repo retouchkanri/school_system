@@ -8,6 +8,7 @@ import {
 } from "@/lib/constants";
 import { Card, PageHeader, EmptyState, Badge, Table, Td, btnSmall, type BadgeTone } from "@/components/ui";
 import type { OpenCampusBooking, OpenCampusEvent } from "@/lib/types";
+import CsvButtons from "@/components/admin/csv-buttons";
 import EventForm from "./event-form";
 import { confirmBankTransferAction, markAttendedAction, cancelBookingAction } from "./actions";
 
@@ -54,6 +55,7 @@ export default async function AdminEventsPage() {
       <PageHeader
         title="見学・オープンキャンパス管理"
         description="イベントの作成、予約者の入金確認・参加管理を行います"
+        action={<CsvButtons dataset="bookings" importable={false} />}
       />
 
       <Card title="新規イベント作成" className="mb-8">

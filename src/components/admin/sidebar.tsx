@@ -78,6 +78,7 @@ const NAV: { section: string; icon: React.ReactNode; items: NavItem[] }[] = [
     items: [
       { href: "/admin/users", label: "ユーザー管理", icon: adminNavIcons.users },
       { href: "/admin/settings/forms", label: "入力フォーム設定", icon: adminNavIcons.formSettings },
+      { href: "/admin/data", label: "CSVデータ入出力", icon: adminNavIcons.dataIo },
     ],
   },
 ];

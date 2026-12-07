@@ -19,6 +19,7 @@ import {
   type BadgeTone,
 } from "@/components/ui";
 import type { Application, AptitudeTest } from "@/lib/types";
+import CsvButtons from "@/components/admin/csv-buttons";
 import StatusForm from "./status-form";
 
 type ApplicationRow = Application & { leads: { name: string } | null };
@@ -48,6 +49,7 @@ export default async function AdminApplicationsPage() {
       <PageHeader
         title="出願・適性検査"
         description="出願書類の確認、面接日程の設定、性格・適性検査の結果を管理します"
+        action={<CsvButtons dataset="applications" />}
       />
 
       <SectionTitle>出願一覧</SectionTitle>

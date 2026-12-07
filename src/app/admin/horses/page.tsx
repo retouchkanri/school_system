@@ -16,6 +16,7 @@ import {
   inputCls,
 } from "@/components/ui";
 import type { Horse, Student } from "@/lib/types";
+import CsvButtons from "@/components/admin/csv-buttons";
 import { HorseCreateForm } from "./horse-forms";
 import { toggleRetouchAction } from "./actions";
 import {
@@ -106,6 +107,7 @@ export default async function AdminHorsesPage({
       <PageHeader
         title="馬管理"
         description="馬台帳(入退記録・予防接種・装蹄)と、生徒の騎乗報告から集計した馬ごとの評価を管理します"
+        action={<CsvButtons dataset="horses" />}
       />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

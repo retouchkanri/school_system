@@ -8,6 +8,7 @@ import { MIGRATION_REQUIRED_MESSAGE } from "@/lib/db-compat";
 import { getRecorders, hasConfirmationColumns, isAwaitingConfirmation, isStudentEntered } from "@/lib/student-input";
 import { PageHeader, Table, EmptyState, btnPrimary, btnSecondary, btnSmall } from "@/components/ui";
 import ConfirmButton from "@/components/admin/confirm-button";
+import CsvButtons from "@/components/admin/csv-buttons";
 import type { Student, Horse, RidingReport } from "@/lib/types";
 import ReportForm, { type StudentOption, type HorseOption } from "./report-form";
 import ReportRow from "./report-row";
@@ -88,9 +89,12 @@ export default async function RidingReportsPage({
         title="騎乗報告 (授業日報)"
         description="在校生が「騎乗報告」から提出した内容を確認・管理します。職員による代理登録・修正もできます"
         action={
-          <Link href="/admin/settings/forms/riding_report" className={btnSmall}>
-            入力項目を設定する →
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <CsvButtons dataset="riding_reports" importable={false} />
+            <Link href="/admin/settings/forms/riding_report" className={btnSmall}>
+              入力項目を設定する →
+            </Link>
+          </div>
         }
       />
 

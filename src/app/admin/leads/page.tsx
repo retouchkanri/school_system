@@ -15,6 +15,7 @@ import {
   btnSecondary,
 } from "@/components/ui";
 import type { Lead, LeadStatus, Profile, Student } from "@/lib/types";
+import CsvButtons from "@/components/admin/csv-buttons";
 
 export default async function AdminLeadsPage({
   searchParams,
@@ -53,6 +54,7 @@ export default async function AdminLeadsPage({
       <PageHeader
         title="リード(見込み客)一覧"
         description={`資料請求から入学までの全リードを管理します(${leads.length}件)`}
+        action={<CsvButtons dataset="leads" />}
       />
 
       <form method="GET" className="mb-4 flex flex-wrap items-end gap-3 border border-gray-200 bg-white p-4 shadow-sm">

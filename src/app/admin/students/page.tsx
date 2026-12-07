@@ -3,71 +3,20 @@ import Link from "next/link";
 import { adminDb } from "@/lib/supabase/admin";
 import { toDateInput } from "@/lib/format";
 import { PageHeader, Card, Table, Td, Badge, EmptyState, StatCard, type BadgeTone } from "@/components/ui";
-import type { Lead, Student } from "@/lib/types";
+import type { Student } from "@/lib/types";
+import {
+  resolveCourseKind,
+  resolveEnrollmentParts,
+  studentContact,
+  type CourseKind,
+  type StudentLeadContact,
+} from "@/lib/student-display";
+import CsvButtons from "@/components/admin/csv-buttons";
 import StudentForm, { type AccountOption, type HorseOption } from "./student-form";
 
-type CourseKind = "高" | "専" | null;
-
-type LeadContact = Pick<Lead, "email" | "postal_code" | "address" | "phone" | "desired_course">;
-
-type StudentRow = Student & { lead: LeadContact | null };
+type StudentRow = Student & { lead: StudentLeadContact | null };
 
 type ProfileEmail = { id: string; email: string | null };
-
-function parseDormInfo(dormInfo: string | null | undefined) {
-  const text = dormInfo ?? "";
-  const email = text.match(/本人メール:([^\s/]+)/)?.[1]?.trim() ?? null;
-  const postal = text.match(/〒([0-9ｰ\-－]+)/)?.[1]?.trim() ?? null;
-  const parentPhone = text.match(/保護者連絡先:([^\s/]+)/)?.[1]?.trim() ?? null;
-  const parentEmail = text.match(/保護者メール:([^\s/]+)/)?.[1]?.trim() ?? null;
-  // Address sits between postal (or tag) and the next labeled field
-  let address: string | null = null;
-  const parts = text.split(" / ").map((p) => p.trim()).filter(Boolean);
-  for (const part of parts) {
-    if (
-      part.startsWith("[") ||
-      part.startsWith("本人メール:") ||
-      part.startsWith("〒") ||
-      part.startsWith("保護者連絡先:") ||
-      part.startsWith("保護者メール:")
-    ) {
-      continue;
-    }
-    address = part;
-    break;
-  }
-  return { email, postal, address, parentPhone, parentEmail };
-}
-
-function resolveCourseKind(student: StudentRow): CourseKind {
-  const className = student.class_name ?? "";
-  if (/高等/.test(className) || className.startsWith("高")) return "高";
-  if (/専門/.test(className) || className.startsWith("専")) return "専";
-
-  const desired = student.lead?.desired_course ?? "";
-  if (/高等/.test(desired)) return "高";
-  if (/専門/.test(desired)) return "専";
-
-  const num = student.student_number ?? "";
-  if (/^H/i.test(num)) return "高";
-  if (/^S/i.test(num)) return "専";
-
-  return null;
-}
-
-function resolveEnrollmentParts(student: StudentRow): { year: string; month: string } {
-  if (student.enrollment_date) {
-    const d = new Date(student.enrollment_date);
-    if (!Number.isNaN(d.getTime())) {
-      return { year: String(d.getFullYear()), month: String(d.getMonth() + 1) };
-    }
-    const m = student.enrollment_date.match(/^(\d{4})-(\d{1,2})/);
-    if (m) return { year: m[1], month: String(Number(m[2])) };
-  }
-  const fromClass = (student.class_name ?? "").match(/(\d{4})年(\d{1,2})月/);
-  if (fromClass) return { year: fromClass[1], month: String(Number(fromClass[2])) };
-  return { year: "—", month: "—" };
-}
 
 function courseBadge(kind: CourseKind): { label: string; tone: BadgeTone } | null {
   if (kind === "高") return { label: "高", tone: "brand" };
@@ -129,7 +78,11 @@ export default async function StudentsPage() {
 
   return (
     <div>
-      <PageHeader title="生徒一覧" description="在校生の基本情報を管理します（CSVと同じ項目で表示）" />
+      <PageHeader
+        title="生徒一覧"
+        description="在校生の基本情報を管理します（CSVと同じ項目で表示）"
+        action={<CsvButtons dataset="students" />}
+      />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="全生徒数" value={students.length} sub="登録済み" />
@@ -152,22 +105,10 @@ export default async function StudentsPage() {
       ) : (
         <Table headers={TABLE_HEADERS}>
           {students.map((s, index) => {
-            const dorm = parseDormInfo(s.dorm_info);
             const kind = resolveCourseKind(s);
             const badge = courseBadge(kind);
             const { year, month } = resolveEnrollmentParts(s);
-            const email =
-              (s.user_id ? emailById.get(s.user_id) : null) ||
-              s.lead?.email ||
-              dorm.email ||
-              null;
-            const postal = s.lead?.postal_code || dorm.postal || null;
-            const address = s.lead?.address || dorm.address || null;
-            const parentPhone = s.lead?.phone || dorm.parentPhone || null;
-            const parentEmail =
-              (s.parent_user_id ? emailById.get(s.parent_user_id) : null) ||
-              dorm.parentEmail ||
-              null;
+            const { email, postal, address, parentPhone, parentEmail } = studentContact(s, emailById);
 
             return (
               <tr key={s.id} className={rowWash(kind)}>
