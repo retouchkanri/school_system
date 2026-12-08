@@ -135,12 +135,12 @@ export default async function RidingReportsPage({
             確認待ち ({pendingCount})
           </Link>
         </div>
-        <form method="get" className="flex items-center gap-2">
+        <form method="get" className="flex max-w-full flex-wrap items-center gap-2">
           <input type="hidden" name="view" value={view} />
           <select
             name="horse"
             defaultValue={horseFilter}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+            className="min-w-0 max-w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
           >
             <option value="">全ての馬</option>
             {horses.map((h) => (

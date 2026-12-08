@@ -179,7 +179,7 @@ export default function AdminSidebar() {
                 className={`${linkBase} ${active ? linkActive : linkIdle}`}
               >
                 {item.icon}
-                <span className="min-w-0 truncate">{item.label}</span>
+                <span className="min-w-0 leading-snug [word-break:auto-phrase]">{item.label}</span>
               </Link>
             </div>
           );
@@ -223,7 +223,7 @@ export default function AdminSidebar() {
                         className={`${linkBase} ${active ? linkActive : linkIdle}`}
                       >
                         {item.icon}
-                        <span className="min-w-0 truncate">{item.label}</span>
+                        <span className="min-w-0 leading-snug [word-break:auto-phrase]">{item.label}</span>
                       </Link>
                     </li>
                   );

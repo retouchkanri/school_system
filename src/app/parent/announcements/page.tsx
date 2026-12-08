@@ -4,6 +4,7 @@ import { fmtDateTime } from "@/lib/format";
 import { AUDIENCE_LABELS } from "@/lib/constants";
 import { Section, PageHeader, EmptyState, Badge } from "@/components/ui";
 import type { Announcement } from "@/lib/types";
+import { LinkifiedText } from "@/components/linkified-text";
 
 export default async function ParentAnnouncementsPage() {
   await requireRole("parent");
@@ -35,7 +36,7 @@ export default async function ParentAnnouncementsPage() {
                 </div>
                 <Badge tone={a.audience === "all" ? "gray" : "brand"}>{AUDIENCE_LABELS[a.audience]}</Badge>
               </div>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-gray-700">{a.body}</p>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-gray-700"><LinkifiedText text={a.body} /></p>
             </Section>
           ))}
         </div>

@@ -67,11 +67,11 @@ export default async function MealsPage({
         title="食事管理"
         description="生徒ごとの喫食状況 (朝・昼・夕) を記録します"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={`/admin/meals?date=${addDays(date, -1)}`} className={btnSmall}>
               ← 前日
             </Link>
-            <form method="get" className="flex items-center gap-2">
+            <form method="get" className="flex flex-wrap items-center gap-2">
               <input
                 type="date"
                 name="date"

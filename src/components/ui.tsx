@@ -175,10 +175,21 @@ const badgeTones: Record<BadgeTone, string> = {
   brand: "bg-brand-100 text-brand-700",
 };
 
-export function Badge({ tone = "gray", children }: { tone?: BadgeTone; children: React.ReactNode }) {
+export function Badge({
+  tone = "gray",
+  wrap = false,
+  children,
+}: {
+  tone?: BadgeTone;
+  /** 長い文言のバッジ用。狭い画面で枠からはみ出さず折り返す (表の中などは既定の1行のまま) */
+  wrap?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeTones[tone]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        wrap ? "max-w-full" : "shrink-0 whitespace-nowrap"
+      } ${badgeTones[tone]}`}
     >
       {children}
     </span>
@@ -310,7 +321,8 @@ export function InfoRow({ label, value }: { label: string; value: React.ReactNod
   return (
     <div className="flex items-start justify-between gap-4 border-b border-gray-50 py-2 last:border-0">
       <dt className="shrink-0 text-xs font-semibold text-gray-500">{label}</dt>
-      <dd className="text-right text-sm text-gray-800">{value ?? "—"}</dd>
+      {/* 長いメールアドレス・URL でも枠からはみ出さず折り返す */}
+      <dd className="min-w-0 text-right text-sm text-gray-800 [overflow-wrap:anywhere]">{value ?? "—"}</dd>
     </div>
   );
 }

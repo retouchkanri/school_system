@@ -293,7 +293,9 @@ const FUTURE_MARQUEE = KOUTOU_FUTURE.map((f) => ({ src: f.src, alt: f.alt, capti
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white">
+    // overflow-x-clip: 出現アニメーション前の要素は左右に 40px ずれて待機しているため、
+    // モバイルで画面の右端からはみ出して横スクロールが出ないよう切り抜く (sticky ヘッダーには影響しない)
+    <div className="min-h-screen overflow-x-clip bg-white">
       <SiteHeader />
 
       <main>
@@ -346,10 +348,11 @@ export default function HomePage() {
                   </div>
 
                   <div className="flex flex-1 flex-col p-6 sm:p-7">
-                    <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-4">
+                    {/* 横長のロゴでも狭い画面でドメイン表記が見切れないよう、入りきらなければ折り返す */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-100 pb-4">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={school.logo} alt={`${school.site.name} ロゴ`} className="h-9 w-auto object-contain" loading="lazy" />
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-400">
+                      <img src={school.logo} alt={`${school.site.name} ロゴ`} className="h-9 w-auto max-w-full object-contain" loading="lazy" />
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-gray-400">
                         <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                         {school.site.domain}
                       </span>

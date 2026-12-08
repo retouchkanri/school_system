@@ -537,7 +537,7 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
         role="dialog"
         aria-modal="true"
         aria-label="あかり — AIビデオチャット"
-        className="relative z-[1] flex h-[min(92vh,720px)] w-full max-w-[440px] flex-col overflow-hidden border border-brand-200/80 bg-white shadow-2xl sm:max-w-[480px]"
+        className="relative z-[1] flex h-[min(92dvh,720px)] w-full max-w-[440px] flex-col overflow-hidden border border-brand-200/80 bg-white shadow-2xl sm:max-w-[480px]"
       >
         {/* Avatar stage — soft brand wash behind transparent R3F canvas */}
         <div className="relative h-[42%] min-h-[200px] shrink-0 overflow-hidden sm:min-h-[220px]">

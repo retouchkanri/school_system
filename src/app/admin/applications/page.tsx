@@ -123,7 +123,7 @@ export default async function AdminApplicationsPage() {
                   <span className="font-semibold text-gray-900">{test.leads?.name ?? "—"}</span>
                   <span className="text-xs text-gray-500">受検日時: {fmtDateTime(test.completed_at)}</span>
                   {best && (
-                    <Badge tone="brand">
+                    <Badge tone="brand" wrap>
                       最適性: {SUITABILITY_LABELS[best[0]] ?? best[0]} {best[1]}%
                     </Badge>
                   )}

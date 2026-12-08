@@ -316,9 +316,9 @@ export default async function AdminLeadDetailPage({ params }: { params: Promise<
 
           <Card title="マイページアカウント">
             {lead.user_id ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="green">発行済み</Badge>
-                <span className="text-sm text-gray-600">{lead.email ?? ""}</span>
+                <span className="min-w-0 text-sm text-gray-600 [overflow-wrap:anywhere]">{lead.email ?? ""}</span>
               </div>
             ) : lead.email ? (
               <CreateAccountButton leadId={lead.id} />

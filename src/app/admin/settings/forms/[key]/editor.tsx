@@ -366,7 +366,9 @@ export default function FormSettingsEditor({
           </p>
         </div>
 
-        <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white/95 py-3 backdrop-blur">
+        {/* -bottom-6: 本文のスクロール枠 (main) の下余白 pb-6 ぶん下げ、画面の下端にぴったり付ける
+            (bottom-0 だと余白の 24px だけ浮き、その隙間から下の項目が透けて見える) */}
+        <div className="sticky -bottom-6 z-10 mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white/95 py-3 backdrop-blur">
           <form
             action={saveAction}
             onSubmit={(e) => {

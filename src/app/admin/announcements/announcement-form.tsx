@@ -91,6 +91,9 @@ export default function AnnouncementForm({ stats }: { stats: AnnouncementStats }
       </Field>
       <Field label="本文" required>
         <textarea name="body" required rows={6} className={inputCls} placeholder="お知らせの本文を入力してください" />
+        <p className="mt-1 text-xs text-gray-500">
+          URL（https://〜）はそのままリンクになります。表示文字を変えたい場合は [申込フォーム](https://example.com) のように書いてください。
+        </p>
       </Field>
       <div className="flex flex-wrap gap-4">
         <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">

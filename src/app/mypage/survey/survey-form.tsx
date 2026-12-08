@@ -140,7 +140,8 @@ function ProgressPanel({
 
   return (
     <aside className="w-full shrink-0 lg:w-56">
-      <div className="sticky top-24 border border-gray-200 bg-white p-4 shadow-sm">
+      {/* マイページは本文 (main) だけがスクロールするため、固定位置は本文の上端 (top-0) を基準にする */}
+      <div className="sticky top-0 border border-gray-200 bg-white p-4 shadow-sm">
         <p className="text-xs font-bold text-gray-500">回答の進捗</p>
         <p className="mt-1 text-2xl font-bold text-brand-700">{percent}%</p>
         <p className="text-xs text-gray-400">

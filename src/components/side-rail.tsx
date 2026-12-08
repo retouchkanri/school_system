@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { PanelLeftOpen, X } from "lucide-react";
 
 /**
@@ -25,6 +26,22 @@ export default function SideRail({
 }) {
   const [open, setOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const pathname = usePathname();
+
+  // ページを移動したら閉じる
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  // Esc キーで閉じる
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   function onTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0].clientX;
@@ -41,14 +58,16 @@ export default function SideRail({
   }
 
   return (
+    // aside 自体に overflow-hidden を付けないこと: モバイルで開く中身はレールの右隣 (aside の外側) に
+    // 重ねて表示するため、aside で切り抜くと中身が見えなくなる。角丸の切り抜きは内側の各パネルで行う。
     <aside
-      className="relative w-14 shrink-0 overflow-hidden rounded-xl bg-gray-50 lg:w-60"
+      className="relative w-14 shrink-0 rounded-xl bg-gray-50 lg:w-60"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       aria-label={label}
     >
       {/* モバイル: アイコンだけのレール (罫線なし。本文より少し沈んだ色の上に直接並べる) */}
-      <div className="flex h-full flex-col items-center gap-1 overflow-y-auto py-2 lg:hidden">
+      <div className="flex h-full flex-col items-center gap-1 overflow-y-auto rounded-xl py-2 lg:hidden">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -63,15 +82,18 @@ export default function SideRail({
       </div>
 
       {/* デスクトップ: 常に開いた中身。パネルの高さいっぱいで独立スクロール */}
-      <div className="hidden h-full overflow-y-auto p-2.5 lg:block">{children}</div>
+      <div className="hidden h-full overflow-y-auto rounded-xl p-2.5 lg:block">{children}</div>
 
       {/* モバイル: スワイプ/タップで開く中身 (レールの右隣に重ねる) */}
       {open && (
         <>
           <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
           <div
-            className="absolute left-full top-0 z-40 ml-2 max-h-[70vh] w-[min(78vw,17rem)] overflow-y-auto lg:hidden"
-            onClick={() => setOpen(false)}
+            className="absolute left-full top-0 z-40 ml-2 max-h-full w-[min(calc(100vw-6rem),17rem)] overflow-y-auto overscroll-contain rounded-xl shadow-xl lg:hidden"
+            onClick={(e) => {
+              // リンクを押したときだけ閉じる (グループ見出しの開閉ボタンでは閉じない)
+              if ((e.target as HTMLElement).closest("a")) setOpen(false);
+            }}
           >
             {children}
           </div>
