@@ -33,25 +33,26 @@ export default function SectionHeading({
   const dark = tone === "dark";
 
   return (
-    <Reveal variant={variant} className={className}>
+    <Reveal variant={variant} className={`${centered ? "text-center" : ""} ${className}`}>
       <p
-        className={`text-[11px] font-bold tracking-[0.35em] ${dark ? "text-accent-500" : "text-accent-600"} ${
-          centered ? "text-center" : ""
+        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[10px] font-bold tracking-[0.3em] sm:text-[11px] ${
+          dark ? "border-white/15 bg-white/5 text-accent-500" : "border-brand-200 bg-white text-brand-700 shadow-sm"
         }`}
       >
+        <span className={`h-1.5 w-1.5 rounded-full ${dark ? "bg-accent-500" : "bg-gradient-to-br from-brand-500 to-accent-500"}`} />
         {eyebrow}
       </p>
       <h2
-        className={`mt-3 text-balance text-2xl font-bold leading-relaxed sm:text-[2rem] ${
+        className={`mt-5 text-balance text-[1.7rem] font-bold leading-snug tracking-tight sm:text-4xl sm:leading-snug lg:text-[2.6rem] ${
           dark ? "text-white" : "text-gray-900"
-        } ${centered ? "heading-underline text-center" : ""}`}
+        } ${centered ? "heading-underline" : ""}`}
       >
         {title}
       </h2>
       {lead && (
         <p
-          className={`mt-6 text-pretty text-sm leading-loose ${dark ? "text-brand-100/85" : "text-gray-600"} ${
-            centered ? "mx-auto max-w-2xl text-center" : "max-w-xl"
+          className={`mt-6 text-pretty text-sm leading-loose sm:text-[0.95rem] ${dark ? "text-brand-100/80" : "text-gray-600"} ${
+            centered ? "mx-auto max-w-2xl" : "max-w-xl"
           }`}
         >
           {lead}

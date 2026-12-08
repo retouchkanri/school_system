@@ -21,10 +21,10 @@ export default function PhotoMarquee({
         {doubled.map((item, i) => (
           <figure
             key={`${item.src}-${i}`}
-            className="img-zoom relative w-56 shrink-0 overflow-hidden shadow-md sm:w-64"
+            className="img-zoom relative w-56 shrink-0 overflow-hidden rounded-2xl shadow-lg ring-1 ring-black/5 sm:w-72"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.src} alt={item.alt} className="h-40 w-full object-cover sm:h-44" loading="lazy" />
+            <img src={item.src} alt={item.alt} className="h-44 w-full object-cover sm:h-52" loading="lazy" />
             {item.caption && (
               <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 pb-2 pt-8 text-xs font-bold text-white">
                 {item.caption}

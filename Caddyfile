@@ -1,0 +1,38 @@
+{
+	# Auto HTTPS via Let's Encrypt
+	email admin@bajigaku.link
+}
+
+# Live site — always served from Next.js on port 3000
+bajigaku.link {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:3000
+}
+
+# www → apex (www CNAME points to bajigaku.link → this VPS)
+www.bajigaku.link {
+	redir https://bajigaku.link{uri} permanent
+}
+
+# Modification / preview — Next.js on port 3001
+# Disabled: no DNS record yet and nothing runs on 3001, so Caddy kept failing
+# certificate requests. Re-enable after adding A record edit.bajigaku.link → 85.131.242.109.
+# edit.bajigaku.link {
+# 	encode gzip zstd
+#
+# 	header {
+# 		X-Content-Type-Options nosniff
+# 		Referrer-Policy strict-origin-when-cross-origin
+# 		-Server
+# 	}
+#
+# 	reverse_proxy 127.0.0.1:3001
+# }

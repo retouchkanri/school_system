@@ -55,7 +55,7 @@ export default async function SiteHeader({ showNav = true }: SiteHeaderProps) {
   const profile = showNav ? await getSessionProfile() : null;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white shadow-sm">
+    <header className="sticky top-0 z-30 border-b border-gray-200/70 bg-white/85 shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-white/75">
       {/* 上部ユーティリティバー: ふたつの学院の公式サイトと代表電話への導線 (デスクトップのみ) */}
       <div className="hidden border-b border-gray-100 bg-brand-50/70 sm:block">
         <div className="flex items-center justify-end gap-6 py-1.5 pl-[5vw] pr-[calc(5vw_+_4rem)] text-[11px]">

@@ -17,11 +17,7 @@ Supabase の API ではテーブル作成ができないため、この1回だ�
 1. [Supabase Dashboard](https://supabase.com/dashboard) → 対象プロジェクト → **SQL Editor** を開く
 2. [`supabase/schema.sql`](supabase/schema.sql) の内容を全てコピーして貼り付け、**Run** を実行
 
-既に運用中のデータベースに後から追加した分だけを適用する場合は、追加分のファイルを同じ手順で実行します (何度実行しても安全です)。
-
-| 追加日 | ファイル | 内容 |
-|---|---|---|
-| 2026-11-28 | [`supabase/2026-11-28_student-input-and-form-settings.sql`](supabase/2026-11-28_student-input-and-form-settings.sql) | 在校生による出欠・騎乗報告の入力と職員の確認、入力フォーム設定 |
+`schema.sql` は全テーブル・RLS・追記分 (在校生入力フォーム設定を含む) をまとめた単一ファイルです。何度実行しても安全です。
 
 ### 2. デモユーザーとサンプルデータの投入
 
@@ -42,7 +38,7 @@ npm run setup
 npm run dev
 ```
 
-→ http://localhost:3040
+→ http://localhost:3001 （本番は `npm run start` で port 3000）
 
 ---
 

@@ -31,7 +31,7 @@ export default function AdminStepsAccordion({ groups }: { groups: AdminStepGroup
         return (
           <div
             key={group.title}
-            className="overflow-hidden border border-gray-200 transition-colors"
+            className={`overflow-hidden rounded-xl border transition-all duration-300 ${open ? "border-brand-200 shadow-md shadow-brand-900/5" : "border-gray-200 hover:border-brand-200"}`}
           >
             <button
               type="button"
@@ -40,7 +40,7 @@ export default function AdminStepsAccordion({ groups }: { groups: AdminStepGroup
               aria-expanded={open}
             >
               <span className="flex items-center gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors duration-300 ${open ? "bg-gradient-to-br from-brand-500 to-brand-700 text-white" : "bg-brand-100 text-brand-700"}`}>
                   {i + 1}
                 </span>
                 <span className="text-sm font-bold text-gray-800">{group.title}</span>
@@ -60,7 +60,7 @@ export default function AdminStepsAccordion({ groups }: { groups: AdminStepGroup
               }`}
             >
               <div className="overflow-hidden">
-                <div className="flex flex-wrap gap-2 border-t border-gray-100 bg-gray-50/60 px-4 py-4">
+                <div className="flex flex-wrap gap-2 border-t border-gray-100 bg-gradient-to-b from-brand-50/50 to-white px-4 py-4">
                   {group.steps.map((step, j) => (
                     <span
                       key={step}

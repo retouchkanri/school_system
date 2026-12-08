@@ -15,7 +15,7 @@ export function OfficialLinkChips({ site }: { site: OfficialSite }) {
             href={officialUrl(site, link.path)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors duration-200 hover:border-brand-500 hover:bg-brand-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            className="group/chip inline-flex items-center gap-1 rounded-full border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 transition-all duration-200 hover:-translate-y-px hover:border-brand-500 hover:bg-brand-50 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
             {link.label}
             <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />

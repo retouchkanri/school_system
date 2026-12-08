@@ -338,6 +338,172 @@ h3 {
   will-change: transform;
 }
 
+/* =========================================================================
+   共通モーション (ポータル・管理画面・公開ページ)
+   -------------------------------------------------------------------------
+   どれも fill-mode: backwards で、アニメーション終了後は transform を残さない。
+   (transform が残ると、中にある position: fixed のモーダルやメニューの基準がずれるため)
+   ========================================================================= */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ページ遷移時に本文をふわっと表示 (各ポータルの template.tsx で使用) */
+.animate-page-in {
+  animation: page-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ログイン後の画面: カードのグリッドを順番に表示 */
+.app-shell main .grid > * {
+  animation: page-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.app-shell main .grid > *:nth-child(2) { animation-delay: 60ms; }
+.app-shell main .grid > *:nth-child(3) { animation-delay: 120ms; }
+.app-shell main .grid > *:nth-child(4) { animation-delay: 180ms; }
+.app-shell main .grid > *:nth-child(5) { animation-delay: 240ms; }
+.app-shell main .grid > *:nth-child(6) { animation-delay: 300ms; }
+.app-shell main .grid > *:nth-child(n + 7) { animation-delay: 340ms; }
+/* フォーム内のグリッド (入力欄の並び) は動かさない */
+.app-shell main form .grid > * {
+  animation: none;
+}
+
+/* 表の行: ホバーで淡く色づける */
+.app-shell main table tr:not(:first-child) {
+  transition: background-color 0.2s ease;
+}
+.app-shell main table tr:not(:first-child):hover {
+  background-color: color-mix(in srgb, var(--color-brand-50) 85%, transparent);
+}
+
+/* サイドバーのメニュー: ホバーでアイコンが少し弾む */
+.app-shell nav a svg {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.app-shell nav a:hover svg {
+  transform: scale(1.15);
+}
+
+/* ポータルのサイドバー・本文スクロールを細く上品に */
+.app-shell main,
+.app-shell aside,
+.app-shell nav {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-brand-200) transparent;
+}
+
+/* ===== トップページ (リニューアル) ===== */
+
+/* グラデーション文字 */
+.text-gradient-brand {
+  background: linear-gradient(100deg, var(--color-brand-600) 0%, var(--color-brand-400) 45%, var(--color-accent-500) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-gradient-light {
+  background: linear-gradient(100deg, #ffffff 0%, var(--color-brand-100) 50%, #e9cf9f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ゆっくり漂う背景の光 (装飾) */
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(4%, -6%, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-5%, 4%, 0) scale(0.95);
+  }
+}
+
+.animate-blob {
+  animation: blob-drift 18s ease-in-out infinite;
+}
+
+/* 細かいドットの背景パターン */
+.bg-dots {
+  background-image: radial-gradient(rgb(52 91 59 / 0.12) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.bg-dots-light {
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* ヒーローのスライド進捗バー (自動送りの残り時間) */
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-progress {
+  transform-origin: left;
+  animation: progress-fill 6s linear forwards;
+}
+
+.animate-progress.is-paused {
+  animation-play-state: paused;
+}
+
+/* スクロールを促すマーク */
+@keyframes scroll-cue {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(200%);
+  }
+}
+
+.animate-scroll-cue {
+  animation: scroll-cue 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* カードの縁に流れる光 (ホバー時) */
+.glow-card {
+  position: relative;
+}
+
+/* 枠線だけにグラデーションを乗せる (mask で中身をくり抜く。半透明のカードでも中が透けない) */
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(135deg, var(--color-brand-400), transparent 40%, transparent 60%, var(--color-accent-500));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.glow-card:hover::before {
+  opacity: 1;
+}
+
 /* OS で「視差効果を減らす」を選んでいる利用者には、装飾のアニメーションを止める */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -354,7 +520,9 @@ h3 {
   }
 
   .akari-avatar-idle,
-  .akari-avatar-speak {
+  .akari-avatar-speak,
+  .animate-blob,
+  .animate-scroll-cue {
     animation: none !important;
   }
 }

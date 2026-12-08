@@ -42,7 +42,7 @@ export default function MobileNav({ items }: { items: readonly MobileNavItem[] }
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 flex w-48 flex-col gap-2 border border-gray-200 bg-white p-3 shadow-xl">
+        <div className="animate-page-in absolute right-0 z-50 mt-2 flex w-48 flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
           {items.map((item) =>
             item.external ? (
               <a

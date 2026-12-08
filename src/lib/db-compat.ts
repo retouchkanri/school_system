@@ -1,5 +1,5 @@
 /**
- * データベースの追加列・追加テーブル (supabase/2026-11-28_student-input-and-form-settings.sql) が
+ * データベースの追加列・追加テーブル (supabase/schema.sql の追記分) が
  * まだ適用されていない環境でも、既存機能を止めないための小さなヘルパー。
  */
 
@@ -30,7 +30,7 @@ export function isMissingTableError(error: DbError | null | undefined): boolean 
 
 /** SQL 未適用時に画面へ出すメッセージ */
 export const MIGRATION_REQUIRED_MESSAGE =
-  "この機能を使うにはデータベースの更新が必要です。supabase/2026-11-28_student-input-and-form-settings.sql を Supabase の SQL Editor で実行してください。";
+  "この機能を使うにはデータベースの更新が必要です。supabase/schema.sql を Supabase の SQL Editor で実行してください。";
 
 type Row = Record<string, unknown>;
 

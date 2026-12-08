@@ -1,6 +1,12 @@
 -- ============================================================
 -- 東関東馬事高等学院・東関東馬事専門学院 統合管理システム
--- データベーススキーマ (Supabase SQL Editor に貼り付けて実行)
+-- データベーススキーマ (単一ファイル / Supabase SQL Editor で Run)
+--
+-- 含む内容:
+--   - 全テーブル・ENUM・RLS・ストレージ
+--   - 追記機能 (馬台帳 / 騎乗評価 / 怪我・保険 / 写真 / 学費)
+--   - 在校生入力・入力フォーム設定 (旧 2026-11-28 ファイル分)
+-- 何度実行しても安全 (IF NOT EXISTS / DROP POLICY IF EXISTS)。
 -- ============================================================
 
 -- ---------- ENUMS ----------
@@ -54,7 +60,7 @@ do $$ begin
 exception when duplicate_object then null;
 end $$;
 do $$ begin
-  create type payment_type as enum ('open_campus','admission_fee','uniform','materials');
+  create type payment_type as enum ('open_campus','admission_fee','uniform','materials','tuition');
 exception when duplicate_object then null;
 end $$;
 do $$ begin
@@ -114,10 +120,11 @@ create table if not exists profiles (
   email text,
   phone text,
   line_id text,
+  avatar_url text,
   created_at timestamptz not null default now()
 );
 
--- プロフィール画像 (既存DBへの追記用: 再実行しても安全)
+-- 既存DBへの追記用 (再実行しても安全)
 alter table profiles add column if not exists avatar_url text;
 
 -- ---------- 馬 ----------
@@ -349,6 +356,9 @@ create table if not exists attendance_records (
   date date not null,
   status attendance_status not null default 'present',
   note text,
+  custom_fields jsonb not null default '{}'::jsonb, -- 入力フォーム追加項目の回答
+  confirmed_at timestamptz,                         -- 職員が内容を確認した日時 (null = 未確認)
+  confirmed_by uuid references profiles(id) on delete set null,
   recorded_by uuid references profiles(id),
   created_at timestamptz not null default now(),
   unique (student_id, date)
@@ -376,6 +386,13 @@ create table if not exists riding_reports (
   lesson text,               -- 時限・授業名
   content text not null,     -- 騎乗内容
   horse_condition text,      -- 馬の状態
+  fell_off boolean not null default false, -- 落馬の有無
+  rideability smallint,      -- 乗りやすさ 1〜5 (null = 未回答)
+  horse_mood text,           -- 馬の機嫌・気性
+  incident text,             -- ヒヤリハット・特記事項
+  custom_fields jsonb not null default '{}'::jsonb, -- 入力フォーム追加項目の回答
+  confirmed_at timestamptz,  -- 職員が内容を確認した日時 (null = 未確認)
+  confirmed_by uuid references profiles(id) on delete set null,
   reported_by uuid references profiles(id),
   created_at timestamptz not null default now()
 );
@@ -558,6 +575,15 @@ create table if not exists reimbursements (
   created_at timestamptz not null default now()
 );
 
+-- 入力フォームの項目設定 (管理画面「入力フォーム設定」で編集)
+-- form_key: 'riding_report' | 'attendance'
+create table if not exists form_settings (
+  form_key text primary key,
+  fields jsonb not null default '[]'::jsonb, -- 項目の並び・名称・必須/任意・表示/非表示・選択肢
+  updated_by uuid references profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
 -- ---------- ヘルパー関数 ----------
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -608,6 +634,7 @@ alter table grade_records enable row level security;
 alter table competency_assessments enable row level security;
 alter table career_records enable row level security;
 alter table reimbursements enable row level security;
+alter table form_settings enable row level security;
 
 -- profiles
 drop policy if exists "profiles_own_read" on profiles;
@@ -814,6 +841,12 @@ create policy "rmb_read" on reimbursements for select
 drop policy if exists "rmb_admin" on reimbursements;
 create policy "rmb_admin" on reimbursements for all using (is_admin());
 
+-- 入力フォーム設定
+drop policy if exists "fset_read" on form_settings;
+create policy "fset_read" on form_settings for select using (auth.uid() is not null);
+drop policy if exists "fset_admin" on form_settings;
+create policy "fset_admin" on form_settings for all using (is_admin()) with check (is_admin());
+
 -- ---------- セキュリティ強化 (再実行安全 / 既存DBにもそのまま適用可) ----------
 
 -- profiles: 本人更新に WITH CHECK を付与
@@ -988,10 +1021,11 @@ drop policy if exists "hfr_admin" on horse_farrier_records;
 create policy "hfr_admin" on horse_farrier_records for all using (is_admin());
 
 -- ---------- B. 騎乗報告への評価項目 (馬ごとの評価集計用) ----------
-alter table riding_reports add column if not exists fell_off boolean not null default false; -- 落馬の有無
-alter table riding_reports add column if not exists rideability smallint;   -- 乗りやすさ 1〜5 (null = 未回答)
-alter table riding_reports add column if not exists horse_mood text;        -- 馬の機嫌・気性
-alter table riding_reports add column if not exists incident text;          -- ヒヤリハット・特記事項
+-- 新規作成時は riding_reports の CREATE に含まれ済み。既存DB向けに残す。
+alter table riding_reports add column if not exists fell_off boolean not null default false;
+alter table riding_reports add column if not exists rideability smallint;
+alter table riding_reports add column if not exists horse_mood text;
+alter table riding_reports add column if not exists incident text;
 
 -- ---------- C. 怪我記録と保険申請 ----------
 do $$ begin
@@ -1100,7 +1134,8 @@ create policy "stuphotos_admin_delete" on storage.objects for delete
   using (bucket_id = 'student-photos' and is_admin());
 
 -- ---------- E. 学費・納付管理 ----------
-alter type payment_type add value if not exists 'tuition'; -- 学費
+-- 既存DB向け (新規作成時は enum 定義に 'tuition' 済み)
+alter type payment_type add value if not exists 'tuition';
 
 alter table payments add column if not exists due_date date;          -- 納付期限
 alter table payments add column if not exists installment_label text; -- 例: 前期 / 第1回
@@ -1108,11 +1143,10 @@ alter table payments add column if not exists memo text;
 
 create index if not exists payments_student_due_idx on payments(student_id, due_date);
 
--- ---------- F. 在校生による出欠・騎乗報告の入力 / 入力フォーム設定 (2026-11-28) ----------
--- 単体で実行する場合は supabase/2026-11-28_student-input-and-form-settings.sql を使う
+-- ---------- F. 在校生入力・フォーム設定 (既存DBへの追記用 / 新規は CREATE 済み) ----------
 create table if not exists form_settings (
-  form_key text primary key,                     -- 'riding_report' | 'attendance'
-  fields jsonb not null default '[]'::jsonb,     -- 項目の並び・名称・必須/任意・表示/非表示・選択肢
+  form_key text primary key,
+  fields jsonb not null default '[]'::jsonb,
   updated_by uuid references profiles(id) on delete set null,
   updated_at timestamptz not null default now()
 );
@@ -1122,12 +1156,14 @@ create policy "fset_read" on form_settings for select using (auth.uid() is not n
 drop policy if exists "fset_admin" on form_settings;
 create policy "fset_admin" on form_settings for all using (is_admin()) with check (is_admin());
 
--- 騎乗報告: 追加項目の回答と、職員の確認
+alter table riding_reports add column if not exists fell_off boolean not null default false;
+alter table riding_reports add column if not exists rideability smallint;
+alter table riding_reports add column if not exists horse_mood text;
+alter table riding_reports add column if not exists incident text;
 alter table riding_reports add column if not exists custom_fields jsonb not null default '{}'::jsonb;
-alter table riding_reports add column if not exists confirmed_at timestamptz;  -- 職員が内容を確認した日時 (null = 未確認)
+alter table riding_reports add column if not exists confirmed_at timestamptz;
 alter table riding_reports add column if not exists confirmed_by uuid references profiles(id) on delete set null;
 
--- 出欠: 追加項目の回答と、職員の確認 (生徒本人の入力は recorded_by = 本人)
 alter table attendance_records add column if not exists custom_fields jsonb not null default '{}'::jsonb;
 alter table attendance_records add column if not exists confirmed_at timestamptz;
 alter table attendance_records add column if not exists confirmed_by uuid references profiles(id) on delete set null;
@@ -1135,11 +1171,10 @@ alter table attendance_records add column if not exists confirmed_by uuid refere
 create index if not exists riding_reports_unconfirmed_idx on riding_reports(report_date desc) where confirmed_at is null;
 create index if not exists attendance_records_unconfirmed_idx on attendance_records(date) where confirmed_at is null;
 
--- 職員が入力した既存の記録は確認済みとして扱う
+-- 職員が入力した既存の記録は確認済みとして扱う (空DBでは 0 件更新)
 update attendance_records a set confirmed_at = a.created_at, confirmed_by = a.recorded_by
 where a.confirmed_at is null and a.recorded_by in (select id from profiles where role = 'admin');
 update riding_reports r set confirmed_at = r.created_at, confirmed_by = r.reported_by
 where r.confirmed_at is null and r.reported_by in (select id from profiles where role = 'admin');
 
--- PostgREST に新しい列を即時反映させる
 notify pgrst, 'reload schema';

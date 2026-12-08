@@ -18,9 +18,9 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`overflow-hidden rounded-xl border border-gray-200/80 bg-white shadow-sm ${className}`}>
+    <div className={`overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-sm transition-[box-shadow,border-color] duration-300 hover:border-brand-200 hover:shadow-md ${className}`}>
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50/60 px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gradient-to-r from-brand-50/70 via-white to-white px-4 py-3.5 sm:px-5">
           {title && <h3 className="text-sm font-bold tracking-tight text-gray-800">{title}</h3>}
           {action}
         </div>
@@ -71,8 +71,8 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 text-sm leading-relaxed text-gray-500">{description}</p>}
+        <h1 className="relative pl-3.5 text-xl font-bold tracking-tight text-gray-900 before:absolute before:inset-y-1 before:left-0 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-brand-500 before:to-accent-500 sm:text-2xl">{title}</h1>
+        {description && <p className="mt-1 pl-3.5 text-sm leading-relaxed text-gray-500">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -114,8 +114,8 @@ export function StatCard({
   };
   const t = tones[tone];
   return (
-    <div className="relative overflow-hidden rounded-xl border border-gray-200/80 bg-white p-4 shadow-sm sm:p-5">
-      <div className={`absolute inset-y-0 left-0 w-1 ${t.accent}`} aria-hidden />
+    <div className="group relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
+      <div className={`absolute inset-y-0 left-0 w-1 transition-all duration-300 group-hover:w-1.5 ${t.accent}`} aria-hidden />
       <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${t.wash} to-transparent`} aria-hidden />
       <div className="relative pl-1.5">
         <p className="text-xs font-semibold text-gray-500">{label}</p>
@@ -155,7 +155,7 @@ export function Stat({
 
 export function EmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 py-10 text-center text-sm text-gray-400">
+    <div className="rounded-2xl border border-dashed border-gray-300 bg-gradient-to-b from-gray-50 to-white py-12 text-center text-sm text-gray-400">
       {message}
     </div>
   );
@@ -218,7 +218,7 @@ export function Label({ children, required }: { children: React.ReactNode; requi
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-xs transition-[border-color,box-shadow] duration-200 placeholder:text-gray-400 hover:border-gray-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100";
 
 export function Field({
   label,
@@ -240,21 +240,21 @@ export function Field({
 }
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition duration-300 ease-out hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-900/10 transition duration-300 ease-out hover:-translate-y-px hover:bg-accent-500 hover:shadow-md active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 border border-gray-800 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 transition duration-300 ease-out hover:bg-gray-800 hover:text-white disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-800 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 transition duration-300 ease-out hover:-translate-y-px hover:bg-gray-800 hover:text-white hover:shadow-md active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
 export const btnDanger =
-  "inline-flex items-center justify-center gap-2 bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition duration-300 ease-out hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-300 ease-out hover:-translate-y-px hover:bg-red-700 hover:shadow-md active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50";
 export const btnSmall =
-  "inline-flex items-center justify-center gap-1 border border-gray-800 bg-white px-2.5 py-1 text-xs font-semibold text-gray-800 transition duration-300 ease-out hover:bg-gray-800 hover:text-white disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1 rounded-md border border-gray-800 bg-white px-2.5 py-1 text-xs font-semibold text-gray-800 transition duration-200 ease-out hover:bg-gray-800 hover:text-white active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
 
 /** トップ・公開ページ向けの大きめCTA (創進学園風の角ばったソリッドボタン) */
 export const btnCta =
-  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 bg-brand-600 px-8 text-base font-semibold text-white transition duration-300 ease-out hover:bg-accent-500";
+  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 rounded-full bg-brand-600 px-8 text-base font-semibold text-white shadow-lg shadow-brand-900/20 transition duration-300 ease-out hover:-translate-y-0.5 hover:bg-accent-500 hover:shadow-xl active:translate-y-0 active:scale-[0.98]";
 export const btnCtaAccent =
-  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 bg-accent-500 px-8 text-base font-semibold text-white transition duration-300 ease-out hover:bg-brand-600";
+  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 rounded-full bg-accent-500 px-8 text-base font-semibold text-white shadow-lg shadow-accent-600/25 transition duration-300 ease-out hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-xl active:translate-y-0 active:scale-[0.98]";
 export const btnCtaOutline =
-  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 border border-white bg-transparent px-8 text-base font-semibold text-white transition duration-300 ease-out hover:bg-white hover:text-brand-800";
+  "inline-flex min-h-[56px] min-w-[220px] items-center justify-center gap-2 rounded-full border border-white/70 bg-white/5 px-8 text-base font-semibold text-white backdrop-blur-sm transition duration-300 ease-out hover:-translate-y-0.5 hover:bg-white hover:text-brand-800 active:translate-y-0 active:scale-[0.98]";
 
 /* ============ テーブル ============ */
 
@@ -266,10 +266,10 @@ export const btnCtaOutline =
  */
 export function Table({ headers, children }: { headers: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
       <table className="w-full min-w-max text-left text-sm">
         <tbody className="divide-y divide-gray-100">
-          <tr className="border-b border-gray-200 bg-gray-50">
+          <tr className="border-b border-gray-200 bg-gradient-to-r from-gray-50 to-brand-50/40">
             {headers.map((h, i) => (
               <th key={i} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-500">
                 {h}
@@ -311,8 +311,8 @@ export function Td({ children, className = "" }: { children: React.ReactNode; cl
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline">
-      ← {label}
+    <Link href={href} className="group mb-4 inline-flex items-center gap-1 text-sm font-medium text-brand-600 transition-colors hover:text-brand-800">
+      <span className="transition-transform duration-200 group-hover:-translate-x-1">←</span> {label}
     </Link>
   );
 }
