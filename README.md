@@ -107,6 +107,20 @@ npm run dev
 
 ---
 
+## バックアップと復元
+
+本番 VPS ではタスク スケジューラの **SchoolSystem-Backup** が毎日 03:00 (JST) に自動バックアップします (停止中で実行できなかった場合は起動後に実行)。
+
+- 内容: public スキーマの全テーブル + ログインアカウント (auth.users / auth.identities) + Storage の全ファイル。1つの読み取り専用トランザクションで取得するので、テーブル間で整合したスナップショットになります。
+- 保存先: `backups/<YYYYMMDD-HHmmss>/` (Git 管理外)。`BACKUP_KEEP_DAYS` (既定 30) 日より古いものは自動削除。ログは `logs/backup.log`。
+- 手動実行: `node scripts/backup-db.mjs`
+- 復元: まず `node scripts/restore-db.mjs backups/<フォルダ> --dry-run` (全工程を実行して最後にロールバック。データは変わらない) で確認し、問題なければ `--yes` で本番復元。
+- 必要な設定: `.env.local` の `DATABASE_URL` (Supabase → Connect → **Session pooler** の接続文字列、ポート 5432)。
+
+バックアップは VPS 内に保存されるため、VPS ごと失われる場合に備えて定期的に `backups/` を別の場所へもコピーしてください。
+
+---
+
 ## 環境変数 (.env.local)
 
 ```
